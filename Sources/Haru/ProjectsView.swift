@@ -201,28 +201,34 @@ private struct ProjectRow: View {
     }
   }
 
-  /** How it is going: always in sight, with the day it was written; a click edits it. */
+  /**
+   * How it is going: one quiet line (its first line, and the day it was written) until it is clicked, then all of
+   * it. A double click edits it.
+   */
   private var progressBox: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      HStack(spacing: 4) {
-        Image(systemName: "chart.line.uptrend.xyaxis").font(fs(.caption2))
-        Text(p.status.closed ? L("결과", "Result") : L("진행 상황", "Progress")).font(fs(.caption2).weight(.semibold))
-        if let d = p.progressDay { Text(d).font(fs(.caption2).monospacedDigit()).foregroundStyle(.tertiary) }
+    let open = m.openProjectProgress.contains(p.id)
+    let first = p.progress.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? ""
+    let more = p.progress.contains("\n")
+    return HStack(alignment: .firstTextBaseline, spacing: 5) {
+      Image(systemName: open ? "chevron.down" : "chevron.right").font(fs(.caption2)).foregroundStyle(.tertiary).frame(width: sz(10))
+      VStack(alignment: .leading, spacing: 2) {
+        if open {
+          Text(inline(p.progress)).font(fs(.callout)).foregroundStyle(p.status.closed ? Color.secondary : Color.primary.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+          if let d = p.progressDay { Text(L("\(d) 적음", "written \(d)")).font(fs(.caption2).monospacedDigit()).foregroundStyle(.tertiary) }
+        } else {
+          HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(inline(first) + (more ? AttributedString(" …") : AttributedString(""))).font(fs(.callout)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+            if let d = p.progressDay { Text(String(d.dropFirst(5))).font(fs(.caption2).monospacedDigit()).foregroundStyle(.tertiary).fixedSize() }
+          }
+        }
       }
-      .foregroundStyle(.secondary)
-      Text(inline(p.progress))
-        .font(fs(.callout))
-        .foregroundStyle(p.status.closed ? Color.secondary : Color.primary)
-        .fixedSize(horizontal: false, vertical: true)
+      Spacer(minLength: 0)
     }
-    .padding(.horizontal, 8)
-    .padding(.vertical, 5)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
     .padding(.leading, sz(22))
     .contentShape(Rectangle())
-    .onTapGesture { m.projectEditing = .progress(p.id) }
-    .help(L("눌러서 고치기", "Click to edit"))
+    .onTapGesture(count: 2) { m.projectEditing = .progress(p.id) }
+    .onTapGesture { if open { m.openProjectProgress.remove(p.id) } else { m.openProjectProgress.insert(p.id) } }
+    .help(open ? L("눌러서 접기 · 더블클릭해서 고치기", "Click to fold · double-click to edit") : L("눌러서 펼치기 · 더블클릭해서 고치기", "Click to see all of it · double-click to edit"))
   }
 
   private var line: some View {

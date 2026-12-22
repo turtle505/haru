@@ -19,6 +19,7 @@ func snapshot(to file: String, history: Bool, drop: String? = nil) throws {
     if let id = model.projectList.first(where: { !$0.notes.isEmpty })?.id { model.openProjectNotes.insert(id) }
     if CommandLine.arguments.contains("unfold") { model.foldedStatuses = [] }
     if CommandLine.arguments.contains("adding") { model.projectEditing = .add }
+    if CommandLine.arguments.contains("openprogress") { model.openProjectProgress = Set(model.projectList.map { $0.id }) }
     if CommandLine.arguments.contains("progress"), let id = model.projectList.dropFirst().first?.id { model.projectEditing = .progress(id) }
     if CommandLine.arguments.contains("editing"), let id = model.projectList.first?.id { model.projectEditing = .edit(id) }
   }

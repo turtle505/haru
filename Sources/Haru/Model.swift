@@ -37,6 +37,8 @@ final class Model: ObservableObject {
   @Published var projectEditing: ProjectEditing?
   @Published var projectConfirmDelete: Int64?
   @Published var openProjectNotes: Set<Int64> = []
+  /** projects whose progress is shown in full; the others show its first line */
+  @Published var openProjectProgress: Set<Int64> = []
   /** statuses whose projects are folded away: the closed ones, until they are opened */
   @Published var foldedStatuses: Set<ProjectStatus> = [.completed, .dropped]
   /** today's list */
