@@ -77,7 +77,8 @@ func spanText(_ from: String, _ to: String) -> String {
  * shown large, `detail` the days themselves. nil when it has no dates.
  */
 func dateParts(_ p: Project, today: String) -> (elapsed: String?, detail: String)? {
-  guard let start = p.startDay else { return p.endDay.map { (nil, L("\($0) 종료", "closed \($0)")) } }
+  // no start given: nothing is said about dates at all
+  guard let start = p.startDay else { return nil }
   if let end = p.endDay { return (end > start ? spanText(start, end) : nil, "\(start) ~ \(end)") }
   if start > today { return (L("\(spanText(today, start)) 뒤", "in \(spanText(today, start))"), L("\(start) 시작 예정", "starts \(start)")) }
   if start == today { return (L("오늘 시작", "started today"), start) }
@@ -446,9 +447,6 @@ struct ProjectEditor: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            Text(d.status == .planned ? L("시작하면 자동으로 정해집니다", "set by itself when it starts") : L("저장하면 오늘로 정해집니다", "saving sets it to today"))
-              .font(fs(.caption2)).foregroundStyle(.tertiary)
-              .opacity(isNew || d.status != .planned ? 1 : 0)
           }
         }
       }

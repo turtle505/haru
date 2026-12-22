@@ -22,7 +22,7 @@ public struct Project: Identifiable, Equatable {
   public var kind = ""
   /** what it is for, in the manager's own words ("Paper", "Grant", "Coursework"); "" is none */
   public var track = ""
-  /** the day it started or is to start (YYYY-MM-DD); nil while that is not known */
+  /** the day it started or is to start (YYYY-MM-DD), as the manager gave it; nil when none was given */
   public var startDay: String?
   /** the day it was completed or dropped; nil while it is open */
   public var endDay: String?
@@ -146,14 +146,14 @@ public final class Projects {
   private func day(_ d: String?) -> SQLValue { d.map { .text($0) } ?? .null }
 
   /**
-   * A new project starts as planned, last among them. `startDay` is the day it started or will; left out, a
-   * project that is not merely planned started today, and a planned one has no start yet.
+   * A new project starts as planned, last among them. `startDay` is the day it started or will; left out, it has
+   * none (a start is never made up).
    */
   @discardableResult
   public func add(name: String, summary: String = "", kind: String = "", track: String = "", startDay: String? = nil, status: ProjectStatus = .planned) throws -> Int64 {
     let name = try checked(name)
     let t = ms()
-    let start = startDay.flatMap { isDay($0) ? $0 : nil } ?? (status == .planned ? nil : today())
+    let start = startDay.flatMap { isDay($0) ? $0 : nil }
     try db.query(
       "INSERT INTO projects (name, status, summary, kind, track, startDay, endDay, notes, pos, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?)",
       [.text(name), .text(status.rawValue), .text(clean(summary)), .text(tagAs(kind, among: try kinds())), .text(tagAs(track, among: try tracks())),
@@ -163,8 +163,8 @@ public final class Projects {
 
   /**
    * Changes what is given. `startDay` "" takes the start away. A project whose status changes goes to the end of
-   * the ones already in that status; leaving "planned" with no start dates the start today, closing it dates the
-   * end today, and opening it again takes the end away.
+   * the ones already in that status; closing it dates the end today, and opening it again takes the end away. The
+   * start is only ever what was given.
    */
   public func update(_ id: Int64, name: String? = nil, summary: String? = nil, notes: String? = nil, kind: String? = nil, track: String? = nil,
                      startDay: String? = nil, status: ProjectStatus? = nil) throws {
@@ -174,7 +174,6 @@ public final class Projects {
     let moved = to != cur.status
     var start = cur.startDay
     if let s = startDay { start = isDay(s) ? s : nil }
-    if moved && to != .planned && start == nil && startDay == nil { start = today() }
     let end = to.closed ? (cur.endDay ?? today()) : nil
     try db.query(
       "UPDATE projects SET name = ?, summary = ?, notes = ?, kind = ?, track = ?, startDay = ?, endDay = ?, status = ?, pos = ?, updatedAt = ? WHERE id = ?",

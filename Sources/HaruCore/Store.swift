@@ -90,14 +90,12 @@ public final class Store {
     // projects from before one could be given a kind: none has one
     let pcols = try db.query("PRAGMA table_info(projects)").compactMap { $0["name"]?.text }
     if !pcols.contains("kind") { try db.exec("ALTER TABLE projects ADD COLUMN kind TEXT NOT NULL DEFAULT ''") }
-    // nor a track, nor dates: one that was already past "planned" started the day it was written down, and one
-    // already closed ended the day it was last touched
+    // nor a track, nor dates: one already closed ended the day it was last touched
     if !pcols.contains("track") {
       try db.exec("""
         ALTER TABLE projects ADD COLUMN track TEXT NOT NULL DEFAULT '';
         ALTER TABLE projects ADD COLUMN startDay TEXT;
         ALTER TABLE projects ADD COLUMN endDay TEXT;
-        UPDATE projects SET startDay = date(createdAt / 1000, 'unixepoch', 'localtime') WHERE status != 'planned';
         UPDATE projects SET endDay = date(updatedAt / 1000, 'unixepoch', 'localtime') WHERE status IN ('completed', 'dropped');
         """)
     }

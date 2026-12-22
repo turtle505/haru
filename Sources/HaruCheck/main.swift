@@ -460,34 +460,33 @@ it("gives a project a track beside its kind") {
   expect(try p.list()[0].kind, "Application")
 }
 
-it("dates a project's start when it leaves planned and its end when it is closed") {
+it("gives a project only the start it was given, and dates its end when it is closed") {
   let s = try setup()
   var day = "2026-11-23"
   let p = Projects(store: s.store, today: { day })
   let a = try p.add(name: "Waiting")
   let b = try p.add(name: "Running", status: .active)
   let c = try p.add(name: "Given", startDay: "2026-09-01")
-  expect(try p.list().map { "\($0.name) \($0.startDay ?? "-") \($0.endDay ?? "-")" }, ["Running 2026-11-23 -", "Waiting - -", "Given 2026-09-01 -"])
+  expect(try p.list().map { "\($0.name) \($0.startDay ?? "-") \($0.endDay ?? "-")" }, ["Running - -", "Waiting - -", "Given 2026-09-01 -"])
   day = "2026-12-01"
-  try p.update(a, status: .active)
-  try p.update(c, status: .review) // a start already given is kept
-  try p.update(b, summary: "x") // nothing about dates
+  try p.update(a, status: .active) // starting it makes no date up
+  try p.update(c, status: .review)
   var l = try p.list()
-  expect(l.map { "\($0.name) \($0.startDay ?? "-")" }, ["Running 2026-11-23", "Waiting 2026-12-01", "Given 2026-09-01"])
+  expect(l.map { "\($0.name) \($0.startDay ?? "-")" }, ["Running -", "Waiting -", "Given 2026-09-01"])
   day = "2026-12-20"
   try p.update(a, status: .completed)
-  try p.update(b, status: .dropped)
+  try p.update(c, status: .dropped)
   l = try p.list()
-  expect(l.map { "\($0.name) \($0.endDay ?? "-")" }, ["Given -", "Waiting 2026-12-20", "Running 2026-12-20"])
+  expect(l.map { "\($0.name) \($0.startDay ?? "-") \($0.endDay ?? "-")" }, ["Running - -", "Waiting - 2026-12-20", "Given 2026-09-01 2026-12-20"])
   day = "2026-12-25"
-  try p.update(a, summary: "still closed") // the end does not move
-  expect(try p.list().first { $0.id == a }?.endDay, "2026-12-20")
-  try p.update(a, status: .active) // opened again: no end, the start as it was
-  expect(try p.list().first { $0.id == a }.map { "\($0.startDay ?? "-") \($0.endDay ?? "-")" }, "2026-12-01 -")
-  try p.update(c, startDay: "2026-08-15")
-  expect(try p.list().first { $0.id == c }?.startDay, "2026-08-15")
-  try p.update(c, startDay: "")
-  expect(try p.list().first { $0.id == c }?.startDay, nil)
+  try p.update(c, summary: "still closed") // the end does not move
+  expect(try p.list().first { $0.id == c }?.endDay, "2026-12-20")
+  try p.update(c, status: .active) // opened again: no end, the start as it was
+  expect(try p.list().first { $0.id == c }.map { "\($0.startDay ?? "-") \($0.endDay ?? "-")" }, "2026-09-01 -")
+  try p.update(b, startDay: "2026-08-15")
+  expect(try p.list().first { $0.id == b }?.startDay, "2026-08-15")
+  try p.update(b, startDay: "")
+  expect(try p.list().first { $0.id == b }?.startDay, nil)
 }
 
 it("counts the time between two days in years, months and days") {

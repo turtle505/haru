@@ -197,8 +197,7 @@ final class Model: ObservableObject {
   func submitProject(_ p: Project?, _ d: ProjectDraft) {
     do {
       if let p {
-        // an emptied start stays empty only for a planned project: one under way gets today, as when its status changes
-        try projects.update(p.id, name: d.name, summary: d.summary, kind: d.kind, track: d.track, startDay: d.startDay ?? (d.status == .planned ? "" : real.today), status: d.status)
+        try projects.update(p.id, name: d.name, summary: d.summary, kind: d.kind, track: d.track, startDay: d.startDay ?? "", status: d.status)
       } else {
         try projects.add(name: d.name, summary: d.summary, kind: d.kind, track: d.track, startDay: d.startDay, status: d.status)
       }
