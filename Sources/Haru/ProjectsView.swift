@@ -106,6 +106,8 @@ struct ProjectDraft {
   var startDay: String?
   /** the day it was closed; only read for a closed project, nil = as it is, or today */
   var endDay: String?
+  /** how it is going, or what came of it */
+  var progress = ""
   var status: ProjectStatus = .planned
 }
 
@@ -174,7 +176,7 @@ private struct ProjectRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       if m.projectEditing == .edit(p.id) {
-        ProjectEditor(ProjectDraft(name: p.name, summary: p.summary, kind: p.kind, track: p.track, startDay: p.startDay, endDay: p.endDay, status: p.status), isNew: false, today: m.real.today, kinds: m.projectKinds, tracks: m.projectTracks, save: { m.submitProject(p, $0) }, cancel: { m.projectEditing = nil })
+        ProjectEditor(ProjectDraft(name: p.name, summary: p.summary, kind: p.kind, track: p.track, startDay: p.startDay, endDay: p.endDay, progress: p.progress, status: p.status), isNew: false, today: m.real.today, kinds: m.projectKinds, tracks: m.projectTracks, save: { m.submitProject(p, $0) }, cancel: { m.projectEditing = nil })
       } else {
         line
       }
@@ -498,6 +500,20 @@ struct ProjectEditor: View {
             .buttonStyle(.plain)
           }
         }
+        // how it is going: as many lines as it takes (Return saves, Option-Return starts a new line)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          Text(d.status.closed ? L("결과", "Result") : L("진행", "Progress")).font(fs(.caption)).foregroundStyle(.secondary).frame(width: sz(44), alignment: .leading)
+          TextField("", text: $d.progress, axis: .vertical)
+            .lineLimit(1...5)
+            .textFieldStyle(.plain)
+            .font(fs(.callout))
+            .hint(L("어디까지 왔는지, 어떤 결과가 나왔는지 (선택)", "Where it stands, what came of it (optional)"), show: d.progress.isEmpty, font: fs(.callout))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.10)))
+            .onSubmit(submit)
+        }
+        .padding(.top, 1)
         // the day it ended, only for a project that is closed
         if d.status.closed {
           row(L("종료일", "End")) {
@@ -509,7 +525,7 @@ struct ProjectEditor: View {
       .padding(.vertical, 8)
       Divider()
       HStack(spacing: 8) {
-        Text(L("↩ 저장 · esc 취소", "↩ saves · esc cancels")).font(fs(.caption2)).foregroundStyle(.tertiary)
+        Text(L("↩ 저장 · ⌥↩ 줄 바꿈 · esc 취소", "↩ saves · ⌥↩ new line · esc cancels")).font(fs(.caption2)).foregroundStyle(.tertiary).lineLimit(1)
         Spacer()
         Button(L("취소", "Cancel"), action: cancel).keyboardShortcut(.cancelAction)
         Button(isNew ? L("추가", "Add") : L("저장", "Save"), action: submit).buttonStyle(.borderedProminent)

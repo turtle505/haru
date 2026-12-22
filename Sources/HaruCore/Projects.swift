@@ -160,7 +160,7 @@ public final class Projects {
    * none (a start is never made up). One added already closed ended on `endDay`, or today.
    */
   @discardableResult
-  public func add(name: String, summary: String = "", kind: String = "", track: String = "", startDay: String? = nil, endDay: String? = nil, status: ProjectStatus = .planned) throws -> Int64 {
+  public func add(name: String, summary: String = "", kind: String = "", track: String = "", startDay: String? = nil, endDay: String? = nil, progress: String = "", status: ProjectStatus = .planned) throws -> Int64 {
     let name = try checked(name)
     let t = ms()
     let start = startDay.flatMap { isDay($0) ? $0 : nil }
@@ -168,7 +168,9 @@ public final class Projects {
       "INSERT INTO projects (name, status, summary, kind, track, startDay, endDay, notes, pos, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?)",
       [.text(name), .text(status.rawValue), .text(clean(summary)), .text(tagAs(kind, among: try kinds())), .text(tagAs(track, among: try tracks())),
        day(start), day(status.closed ? (endDay.flatMap { isDay($0) ? $0 : nil } ?? today()) : nil), .int(try nextPos()), .int(t), .int(t)])
-    return db.lastInsertId
+    let id = db.lastInsertId
+    if !clean(progress).isEmpty { try update(id, progress: progress) }
+    return id
   }
 
   /**

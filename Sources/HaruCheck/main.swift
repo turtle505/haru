@@ -544,6 +544,8 @@ it("keeps how a project is going, dated the day it was written") {
   expect(try p.list()[0].progressDay, "2026-12-01")
   try p.update(a, progress: "AUROC 0.86 with the new loss")
   expect(try p.list()[0].progressDay, "2026-12-05")
+  let b = try p.add(name: "Written at once", progress: " first numbers in ")
+  expect(try p.list().first { $0.id == b }.map { "\($0.progress)|\($0.progressDay ?? "-")" }, "first numbers in|2026-12-05")
   try p.update(a, progress: " ")
   expect(try p.list()[0].progress, "")
   expect(try p.list()[0].progressDay, nil)
