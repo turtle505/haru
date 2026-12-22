@@ -8,15 +8,15 @@ Haru (하루): a menu bar to-do list for macOS.
 swift build                       # debug build
 swift run HaruCheck               # the checks; exits 1 when one fails
 ./scripts/build-app.sh            # dist/Haru.app (release, ad-hoc signed); --install copies it to ~/Applications
-HARU_DB=/tmp/x.db swift run Haru snapshot out.png [history]   # the panel as a PNG, for looking at a UI change
+HARU_DB=/tmp/x.db swift run Haru snapshot out.png [history|projects]   # the panel as a PNG, for looking at a UI change
 ```
 
 This Mac has Command Line Tools only, no Xcode: `swift test` does not work (no XCTest, no Swift Testing), which is why the checks are an executable target. No widgets or app extensions for the same reason.
 
 ## Layout
 
-- `Sources/HaruCore`: no UI. `Store.swift` is the `todos` table, `Todos.swift` the rules (`apply(TodoOp)`, `load(day)`, `history`, `month`, `poll`), `Days.swift` day and month maths on `YYYY-MM-DD` strings (civil-calendar arithmetic, no time zones), `SQLite.swift` a thin layer over the system SQLite, `Lang.swift` `L(ko, en)`.
-- `Sources/Haru`: `main.swift` (the `icon`, `path`, `snapshot` commands, else the app), `AppDelegate.swift` (status item, popover, window, the hot key (`Shortcut.all` in `HotKey.swift` lists the choices, default ⌥`), login item; the activation policy is `.regular` with a Dock icon while the window is open (`Icon.swift` draws it; `Haru icon <out.png>` writes it and `scripts/build-app.sh` packs it into the bundle's `.icns`), `.accessory` otherwise), `Model.swift` (what the panel shows; after every change it reads the list again), `PanelView.swift`, `CalendarView.swift`, `HistoryView.swift`, `Editors.swift`, `DragDrop.swift` (one drop target for the whole list; `Model.plan(at:)` turns the pointer's height into the gap a dragged group or item goes into).
+- `Sources/HaruCore`: no UI. `Store.swift` is the `todos` table, `Todos.swift` the rules (`apply(TodoOp)`, `load(day)`, `history`, `month`, `poll`), `Days.swift` day and month maths on `YYYY-MM-DD` strings (civil-calendar arithmetic, no time zones), `Projects.swift` the projects (a `projects` table in the same file; six statuses, shown in the order of `ProjectStatus`; tied to the list only by name: `openTodos` counts the open to-dos of the group with the project's name), `SQLite.swift` a thin layer over the system SQLite, `Lang.swift` `L(ko, en)`.
+- `Sources/Haru`: `main.swift` (the `icon`, `path`, `snapshot` commands, else the app), `AppDelegate.swift` (status item, popover, window, the hot key (`Shortcut.all` in `HotKey.swift` lists the choices, default ⌥`), login item; the activation policy is `.regular` with a Dock icon while the window is open (`Icon.swift` draws it; `Haru icon <out.png>` writes it and `scripts/build-app.sh` packs it into the bundle's `.icns`), `.accessory` otherwise), `Model.swift` (what the panel shows; after every change it reads the list again), `PanelView.swift` (its header switches `Model.tab` between today's list and the projects), `ProjectsView.swift`, `CalendarView.swift`, `HistoryView.swift`, `Editors.swift`, `DragDrop.swift` (one drop target for the whole list; `Model.plan(at:)` turns the pointer's height into the gap a dragged group or item goes into).
 - `Sources/HaruCheck/main.swift`: the checks, each named by what can be observed. New behaviour in HaruCore gets a case here.
 
 ## Rules

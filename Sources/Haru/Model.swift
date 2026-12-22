@@ -13,8 +13,25 @@ enum Editing: Equatable {
   case add(group: String?, parent: Int64?)
 }
 
+enum Tab { case today, projects }
+
+enum ProjectEditing: Equatable {
+  case add
+  case edit(Int64)
+  case notes(Int64)
+}
+
 final class Model: ObservableObject {
   let todos: Todos
+  let projects: Projects
+  /** which of the two lists the panel shows */
+  @Published var tab: Tab = .today
+  @Published var projectList: [Project] = []
+  @Published var projectEditing: ProjectEditing?
+  @Published var projectConfirmDelete: Int64?
+  @Published var openProjectNotes: Set<Int64> = []
+  /** statuses whose projects are folded away: the closed ones, until they are opened */
+  @Published var foldedStatuses: Set<ProjectStatus> = [.completed, .dropped]
   /** today's list */
   @Published var real: TodayTodos
   /** the day in view when it is not today, and its list */
@@ -72,6 +89,8 @@ final class Model: ObservableObject {
 
   init(todos: Todos) throws {
     self.todos = todos
+    projects = Projects(store: todos.store)
+    projectList = try projects.list()
     real = try todos.load()
     dayStartHour = todos.dayStartHour
     hideDone = UserDefaults.standard.bool(forKey: Keys.hideDone)
@@ -118,6 +137,13 @@ final class Model: ObservableObject {
       default: break
       }
       if let id = confirmDelete, !ids.contains(id) { confirmDelete = nil }
+      projectList = try projects.list()
+      let pids = Set(projectList.map { $0.id })
+      switch projectEditing {
+      case .edit(let id), .notes(let id): if !pids.contains(id) { projectEditing = nil }
+      default: break
+      }
+      if let id = projectConfirmDelete, !pids.contains(id) { projectConfirmDelete = nil }
     }
     onChange?()
   }
@@ -135,6 +161,51 @@ final class Model: ObservableObject {
   func closeEditors() {
     editing = nil
     confirmDelete = nil
+    projectEditing = nil
+    projectConfirmDelete = nil
+  }
+
+  // ---- projects
+
+  /** The ＋ of whichever list is in view. */
+  func startAdding() {
+    if tab == .projects { projectEditing = .add } else { editing = .add(group: nil, parent: nil) }
+  }
+
+  /** Saves a new project (`p` nil) or a changed one. A name that cannot be used leaves the form open. */
+  func submitProject(_ p: Project?, name: String, summary: String) {
+    do {
+      if let p { try projects.update(p.id, name: name, summary: summary) } else { try projects.add(name: name, summary: summary) }
+      projectEditing = nil
+    } catch { say(error.localizedDescription) }
+    refresh()
+  }
+
+  func submitProjectNotes(_ p: Project, notes raw: String) {
+    let notes = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    projectEditing = nil
+    if !notes.isEmpty { openProjectNotes.insert(p.id) }
+    if notes != p.notes { attempt { try projects.update(p.id, notes: notes) } }
+    refresh()
+  }
+
+  func setStatus(_ p: Project, _ s: ProjectStatus) {
+    if s == p.status { return }
+    attempt { try projects.update(p.id, status: s) }
+    // it went into a folded section: open it, so the project does not seem to vanish
+    foldedStatuses.remove(s)
+    refresh()
+  }
+
+  func deleteProject(_ p: Project) {
+    projectConfirmDelete = nil
+    attempt { try projects.delete(p.id) }
+    refresh()
+  }
+
+  func orderProjects(_ ids: [Int64]) {
+    attempt { try projects.reorder(ids) }
+    refresh()
   }
 
   // ---- the calendar

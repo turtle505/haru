@@ -388,5 +388,75 @@ it("re-sends the list only once the day has changed") {
   expect(try s.todos.poll() == nil, true)
 }
 
+it("keeps projects by status, under way first and closed last, a new one planned") {
+  let s = try setup()
+  let p = Projects(store: s.store, now: { s.clock.now })
+  let a = try p.add(name: "  Thesis ", summary: " Chapter drafts ")
+  let b = try p.add(name: "Course project")
+  try p.add(name: "Old paper", status: .completed)
+  try p.add(name: "Side idea", status: .hold)
+  try p.add(name: "Abandoned", status: .dropped)
+  try p.add(name: "Submitted", status: .review)
+  expect(try p.list().map { "\($0.name)|\($0.status.rawValue)|\($0.summary)" }, ["Submitted|review|", "Thesis|planned|Chapter drafts", "Course project|planned|", "Side idea|hold|", "Old paper|completed|", "Abandoned|dropped|"])
+  try p.update(b, status: .active)
+  expect(try p.list().prefix(3).map { $0.name }, ["Course project", "Submitted", "Thesis"])
+  // a status change puts it last among those already there
+  try p.update(a, status: .active)
+  expect(try p.list().prefix(3).map { $0.name }, ["Course project", "Thesis", "Submitted"])
+  try p.reorder([a, b])
+  expect(try p.list().map { $0.name }, ["Thesis", "Course project", "Submitted", "Side idea", "Old paper", "Abandoned"])
+  try p.update(a, name: "Thesis v2", summary: "", notes: " line one\nline two ")
+  let t = try p.list()[0]
+  expect("\(t.name)|\(t.summary)|\(t.notes)|\(t.status.rawValue)", "Thesis v2||line one\nline two|active")
+}
+
+it("refuses a project with no name or with a name already taken") {
+  let s = try setup()
+  let p = Projects(store: s.store)
+  let a = try p.add(name: "Thesis")
+  expectThrows { try p.add(name: "   ") }
+  expectThrows { try p.add(name: "thesis") }
+  let b = try p.add(name: "Other")
+  expectThrows { try p.update(b, name: "THESIS") }
+  try p.update(a, name: "Thesis") // its own name is not a clash
+  expect(try p.list().count, 2)
+}
+
+it("shows on a project how many to-dos are open in the group of the same name, and keeps them when it is deleted") {
+  let s = try setup()
+  let p = Projects(store: s.store)
+  let id = try p.add(name: "Thesis")
+  try p.add(name: "Unrelated")
+  try s.todos.apply(.add(text: "Write intro", group: "thesis"))
+  try s.todos.apply(.add(text: "Figures", group: "Thesis"))
+  try s.todos.apply(.add(text: "Fig. 1", parentId: try idOf(s.todos, "Figures")))
+  try s.todos.apply(.add(text: "Elsewhere", group: "Chores"))
+  try s.todos.apply(.add(text: "Later", group: "Thesis", day: "2026-12-01"))
+  expect(try p.list().map { "\($0.name) \($0.openTodos)" }, ["Thesis 4", "Unrelated 0"])
+  try s.todos.apply(.toggle(id: try idOf(s.todos, "Write intro")))
+  expect(try p.list()[0].openTodos, 3)
+  try p.delete(id)
+  expect(try p.list().map { $0.name }, ["Unrelated"])
+  expect(try s.store.count(), 5)
+}
+
+it("opens a list made before there were projects, with none") {
+  let dir = FileManager.default.temporaryDirectory.appendingPathComponent("haru-check-\(UUID().uuidString)")
+  try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: dir) }
+  let file = dir.appendingPathComponent("old.db").path
+  do {
+    let old = try Store(path: file)
+    try old.addTodo(parentId: nil, grp: "", text: "Kept", notes: "", createdDay: "2026-11-23")
+    try old.db.exec("DROP TABLE projects")
+  }
+  let store = try Store(path: file)
+  let p = Projects(store: store)
+  expect(try p.list().count, 0)
+  try p.add(name: "First")
+  expect(try p.list().map { $0.name }, ["First"])
+  expect(try store.count(), 1)
+}
+
 print(failures == 0 ? "\nall checks passed" : "\n\(failures) failed")
 exit(failures == 0 ? 0 : 1)

@@ -83,6 +83,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
   @objc func togglePopover() {
     if popover.isShown { return popover.performClose(nil) }
     guard let b = statusItem.button else { return }
+    // the menu bar panel always opens on today's list
+    model.tab = .today
     model.refresh()
     NSApp.activate(ignoringOtherApps: true)
     popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)

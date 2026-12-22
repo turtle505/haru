@@ -19,9 +19,14 @@ struct PanelView: View {
         HistoryView(m: m)
       } else {
         header
-        if m.calOpen { CalendarView(m: m) }
-        Divider()
-        list
+        if m.tab == .projects {
+          Divider()
+          ProjectsView(m: m)
+        } else {
+          if m.calOpen { CalendarView(m: m) }
+          Divider()
+          list
+        }
       }
       if let n = m.notice {
         Divider()
@@ -35,26 +40,61 @@ struct PanelView: View {
   }
 
   private var title: String {
-    m.isToday ? L("오늘 할 일", "Today") : m.isFuture ? L("예정한 할 일", "Planned") : L("지난 할 일", "Earlier day")
+    m.isToday ? L("오늘", "Today") : m.isFuture ? L("예정", "Planned") : L("지난 날", "Earlier")
+  }
+
+  /** The two lists of the panel, side by side: the one in view is raised. */
+  private var tabs: some View {
+    HStack(spacing: 2) {
+      tabButton(title, .today)
+      tabButton(L("프로젝트", "Projects"), .projects)
+    }
+    .padding(2)
+    .background(RoundedRectangle(cornerRadius: 7).fill(Color.secondary.opacity(0.14)))
+  }
+
+  private func tabButton(_ label: String, _ tab: Tab) -> some View {
+    let on = m.tab == tab
+    return Button {
+      m.closeEditors()
+      m.dropY = nil
+      m.tab = tab
+    } label: {
+      Text(label)
+        .font(fs(.subheadline).weight(on ? .semibold : .regular))
+        .foregroundStyle(on ? Color.primary : Color.secondary)
+        .padding(.horizontal, sz(9))
+        .padding(.vertical, sz(3))
+        .background {
+          if on { RoundedRectangle(cornerRadius: 5).fill(Color(nsColor: .controlBackgroundColor)).shadow(color: .black.opacity(0.15), radius: 1, y: 0.5) }
+        }
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
   }
 
   private var header: some View {
     let t = tally(m.shown.groups.flatMap { $0.items })
+    let projects = m.tab == .projects
     return HStack(spacing: 8) {
-      Text(title).font(fs(.headline))
-      Text(dayLabel(m.viewDay ?? m.real.date)).font(fs(.subheadline)).foregroundStyle(.secondary)
-      if !m.isToday {
-        Button(L("오늘로", "Back to today")) { m.pick(m.real.today) }.buttonStyle(.borderless).font(fs(.caption))
+      tabs
+      if !projects {
+        Text(dayLabel(m.viewDay ?? m.real.date)).font(fs(.subheadline)).foregroundStyle(.secondary)
+        if !m.isToday {
+          Button(L("오늘로", "Back to today")) { m.pick(m.real.today) }.buttonStyle(.borderless).font(fs(.caption))
+        }
       }
       Spacer()
-      Text("\(t.done)/\(t.total)").font(fs(.caption).monospacedDigit()).foregroundStyle(.secondary).help(L("완료/전체", "done/total"))
-      Button { m.calOpen.toggle() } label: { Image(systemName: "calendar") }
-        .help(L("달력 펴기/접기", "Show or hide the calendar"))
-      Button { m.openHistory() } label: { Image(systemName: "clock.arrow.circlepath") }
-        .help(L("완료한 할 일을 날짜별로 보기", "Finished to-dos by day"))
-      Button { m.editing = .add(group: nil, parent: nil) } label: { Image(systemName: "plus") }
+      if !projects {
+        Text("\(t.done)/\(t.total)").font(fs(.caption).monospacedDigit()).foregroundStyle(.secondary).help(L("완료/전체", "done/total"))
+        Button { m.calOpen.toggle() } label: { Image(systemName: "calendar") }
+          .help(L("달력 펴기/접기", "Show or hide the calendar"))
+        Button { m.openHistory() } label: { Image(systemName: "clock.arrow.circlepath") }
+          .help(L("완료한 할 일을 날짜별로 보기", "Finished to-dos by day"))
+      }
+      Button { m.startAdding() } label: { Image(systemName: "plus") }
         .keyboardShortcut("n", modifiers: .command)
-        .help(L("할 일 추가 (⌘N)", "Add a to-do (⌘N)"))
+        .help(projects ? L("프로젝트 추가 (⌘N)", "Add a project (⌘N)") : L("할 일 추가 (⌘N)", "Add a to-do (⌘N)"))
       SettingsMenu(m: m)
     }
     .buttonStyle(.borderless)

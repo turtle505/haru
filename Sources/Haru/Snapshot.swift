@@ -9,6 +9,11 @@ func snapshot(to file: String, history: Bool, drop: String? = nil) throws {
   applyLanguage()
   let model = try Model(todos: Todos(store: Store(path: databasePath()), dayStartHour: 4))
   if history { model.openHistory() }
+  if CommandLine.arguments.contains("projects") {
+    model.tab = .projects
+    if let id = model.projectList.first(where: { !$0.notes.isEmpty })?.id { model.openProjectNotes.insert(id) }
+    if CommandLine.arguments.contains("unfold") { model.foldedStatuses = [] }
+  }
   if let id = model.real.all.first(where: { !$0.notes.isEmpty })?.id { model.openNotes.insert(id) }
   if let s = ProcessInfo.processInfo.environment["HARU_SCALE"].flatMap(Double.init) { model.textScale = s }
   let size = NSSize(width: (420 * min(model.textScale, 1.3)).rounded(), height: (620 * min(model.textScale, 1.25)).rounded())
@@ -26,7 +31,9 @@ func snapshot(to file: String, history: Bool, drop: String? = nil) throws {
   guard let drop, let at = drop.lastIndex(of: "@"), let y = Double(drop[drop.index(after: at)...]) else { return }
   // act out a drag: what the drop target would do with the pointer at this height
   let text = String(drop[..<at])
-  model.dragging = model.shown.all.first { $0.text == text }.map { .item($0.id) } ?? .group(text)
+  model.dragging = model.tab == .projects
+    ? model.projectList.first { $0.name == text }.map { .project($0.id) }
+    : model.shown.all.first { $0.text == text }.map { .item($0.id) } ?? .group(text)
   guard let plan = model.plan(at: y) else { return print("no place to drop at \(y)") }
   print("line at \(plan.lineY)")
   model.dropY = plan.lineY

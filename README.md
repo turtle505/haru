@@ -16,7 +16,7 @@
 <p align="center">
   <img src="docs/panel.png" alt="The panel in light mode: a calendar, then to-dos in groups, one marked as a must" width="360">
   &nbsp;
-  <img src="docs/panel-dark.png" alt="The same panel in dark mode" width="360">
+  <img src="docs/projects-dark.png" alt="The projects tab in dark mode: projects under Active, Review, Planned, On Hold, Completed and Dropped" width="360">
 </p>
 
 ## Why
@@ -29,6 +29,8 @@ A to-do list gets looked at many times a day, so it should be one key press away
 | 🗂️ **Groups, sub-items, notes.** A to-do can sit in a named group, have one level of sub-items, and carry free-text notes. | 🕘 **History.** Everything finished, by day. Reopen puts an item back on today's list. |
 | ❗ **Musts.** Mark a to-do as one that has to get done and its row is drawn in colour. | 🌙 **The day starts at 4 a.m.** (changeable). What you finish at 2 a.m. counts for the evening before, and the list does not roll over at midnight. |
 | ✋ **Your own order.** Drag a to-do or a group to where you want it. | 🪟 **Menu bar or window.** The same list can stay open as an ordinary window, on top of other apps if you like. |
+
+There is also a **Projects** tab for the bigger picture: which projects are planned, under way, on hold or closed, each with a line saying what it is.
 
 Korean or English, following the system or chosen in the menu.
 
@@ -73,6 +75,21 @@ A checklist icon appears in the menu bar. If it does not, the menu bar is probab
 | Look at another day | Open the calendar with the calendar button and pick a day; **Back to today** returns |
 | See what was finished | The clock button: everything finished, by day, with **Reopen** |
 | Delete | **Delete** in the row's menu. This is the only thing that removes an item for good, and it is not kept in the history |
+
+### Projects
+
+**Projects** at the top left switches from today's list to the projects. The menu bar panel always opens on today's list.
+
+| Action | How |
+|---|---|
+| Add a project | **＋** at the top (⌘N): a name and, if you like, a line saying what it is. It starts as Planned |
+| Change the status | Click the round status mark on the row and pick one: Active, Review, Planned, On Hold, Completed or Dropped. Projects are listed under their status in that order; Completed and Dropped start folded, and a click on any heading folds or unfolds it |
+| Edit, notes | Double-click the name, or **Edit** and **Edit notes** in the row's ⋯ menu |
+| Change the order | Drag a project to another place among those of the same status |
+| See its to-dos | A project whose name is also a group's shows how many to-dos are still open in that group (`3 to do`). Nothing has to be linked: the same name is enough |
+| Delete | **Delete** in the row's menu. Only the project goes; its to-dos stay |
+
+### Settings
 
 The ⋯ button at the top right holds the settings:
 

@@ -7,6 +7,7 @@ import HaruCore
 enum Piece: Hashable {
   case group(String)
   case item(Int64)
+  case project(Int64)
 }
 
 /** Where each group and each item is drawn, in the list's own coordinates. */
@@ -49,6 +50,17 @@ extension Model {
     guard let dragging else { return nil }
     let groups = shown.groups
     switch dragging {
+    case .project(let id):
+      // a project moves among the ones of its own status
+      guard let p = projectList.first(where: { $0.id == id }), let own = frames[.project(id)] else { return nil }
+      let others = projectList.filter { $0.status == p.status && $0.id != id }
+      let rows = others.compactMap { frames[.project($0.id)] }
+      guard rows.count == others.count else { return nil }
+      let g = gap(at: y, rows: rows, spacing: projectSpacing, emptyAt: own.minY)
+      var ids = others.map { $0.id }
+      ids.insert(id, at: g.index)
+      return DropPlan(lineY: g.lineY) { [weak self] in self?.orderProjects(ids) }
+
     case .group(let name):
       let others = groups.map { $0.name }.filter { $0 != name }
       let rows = others.compactMap { frames[.group($0)] }
