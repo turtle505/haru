@@ -1,0 +1,37 @@
+import AppKit
+import SwiftUI
+import HaruCore
+
+/** The panel as a PNG, drawn in a window that is never put on screen. */
+func snapshot(to file: String, history: Bool, drop: String? = nil) throws {
+  _ = NSApplication.shared
+  if ProcessInfo.processInfo.environment["HARU_DARK"] != nil { NSApp.appearance = NSAppearance(named: .darkAqua) }
+  applyLanguage()
+  let model = try Model(todos: Todos(store: Store(path: databasePath()), dayStartHour: 4))
+  if history { model.openHistory() }
+  if let id = model.real.all.first(where: { !$0.notes.isEmpty })?.id { model.openNotes.insert(id) }
+  if let s = ProcessInfo.processInfo.environment["HARU_SCALE"].flatMap(Double.init) { model.textScale = s }
+  let size = NSSize(width: (420 * min(model.textScale, 1.3)).rounded(), height: (620 * min(model.textScale, 1.25)).rounded())
+  let view = NSHostingView(rootView: PopoverPanel(m: model))
+  let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+  window.contentView = view
+  func draw(_ path: String) throws {
+    view.layoutSubtreeIfNeeded()
+    RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+    guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+    view.cacheDisplay(in: view.bounds, to: rep)
+    try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+  }
+  try draw(file)
+  guard let drop, let at = drop.lastIndex(of: "@"), let y = Double(drop[drop.index(after: at)...]) else { return }
+  // act out a drag: what the drop target would do with the pointer at this height
+  let text = String(drop[..<at])
+  model.dragging = model.shown.all.first { $0.text == text }.map { .item($0.id) } ?? .group(text)
+  guard let plan = model.plan(at: y) else { return print("no place to drop at \(y)") }
+  print("line at \(plan.lineY)")
+  model.dropY = plan.lineY
+  try draw(file)
+  model.dropY = nil
+  plan.run()
+  try draw(file.replacingOccurrences(of: ".png", with: ".after.png"))
+}

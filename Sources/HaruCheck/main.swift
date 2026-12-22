@@ -1,0 +1,392 @@
+// The checks, as a plain program: `swift run HaruCheck`. Each case is named by what can be observed.
+import Foundation
+import HaruCore
+
+var failures = 0
+var current = ""
+func it(_ name: String, _ body: () throws -> Void) {
+  current = name
+  let before = failures
+  do { try body() } catch {
+    failures += 1
+    print("    threw: \(error)")
+  }
+  print("\(failures == before ? "✓" : "✗") \(name)")
+}
+func expect<T: Equatable>(_ a: T, _ b: T, line: Int = #line) {
+  if a != b {
+    failures += 1
+    print("    line \(line): got \(a)\n    line \(line): want \(b)")
+  }
+}
+func expectThrows(_ body: () throws -> Void, line: Int = #line) {
+  do {
+    try body()
+    failures += 1
+    print("    line \(line): did not throw")
+  } catch {}
+}
+
+prefersKorean = false
+
+/** a local moment, months 1-12 */
+func at(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0) -> Date {
+  Calendar.current.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
+}
+
+final class Clock { var now = at(2026, 11, 23, 9) }
+
+/** a list whose clock the test moves */
+func setup(startHour: Int = 0) throws -> (clock: Clock, store: Store, todos: Todos) {
+  let clock = Clock()
+  let store = try Store(path: ":memory:")
+  return (clock, store, Todos(store: store, now: { clock.now }, dayStartHour: startHour))
+}
+func flat(_ t: Todos) throws -> [TodoItem] { try t.load().groups.flatMap { $0.items } }
+func idOf(_ t: Todos, _ text: String) throws -> Int64 { try t.load().all.first { $0.text == text }!.id }
+
+it("counts whole days between two dates") {
+  expect(carryDays("2026-11-23", "2026-11-23"), 0)
+  expect(carryDays("2026-11-23", "2026-11-26"), 3)
+  expect(carryDays("2026-12-31", "2027-01-01"), 1)
+  expect(carryDays("2026-11-26", "2026-11-23"), 0)
+  expect(carryDays("nonsense", "2026-11-23"), 0)
+}
+
+it("shifts days and months across a year end and a leap day") {
+  expect(shiftDay("2026-12-31", 1), "2027-01-01")
+  expect(shiftDay("2028-03-01", -1), "2028-02-29")
+  expect(shiftMonth("2026-12", 1), "2027-01")
+  expect(shiftMonth("2026-01", -1), "2025-12")
+  expect(shiftMonth("2026-03", -14), "2025-01")
+  expect(monthOf("2026-12-09"), "2026-12")
+  expect(dayNumber("2026-02-30"), nil)
+  expect(dayNumber("1970-01-01"), 0)
+}
+
+it("lays a month out in complete weeks from Sunday, or from another day") {
+  let g = monthGrid("2026-12")
+  expect(g.count, 5)
+  expect(g.first!, ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"])
+  expect(g.last!.last!, "2027-01-02")
+  expect(monthGrid("2026-02").count, 4) // 1 February 2026 is a Sunday
+  expect(monthGrid("2026-12", weekStart: 1).first!.first!, "2026-11-30")
+  expect(monthGrid("2026-08").count, 6)
+}
+
+it("keeps the hours before the day's start on the day before") {
+  expect(todoDay(at(2026, 11, 24, 3, 59), startHour: 4), "2026-11-23")
+  expect(todoDay(at(2026, 11, 24, 4, 0), startHour: 4), "2026-11-24")
+  expect(todoDay(at(2026, 11, 24, 23, 59), startHour: 4), "2026-11-24")
+  expect(todoDay(at(2026, 12, 1, 1, 0), startHour: 4), "2026-11-30")
+  expect(todoDay(at(2026, 11, 24, 0, 0), startHour: 0), "2026-11-24")
+}
+
+it("files what is finished at 2 a.m. under the evening before, and rolls the list at the start hour") {
+  let s = try setup(startHour: 4)
+  s.clock.now = at(2026, 11, 23, 22)
+  try s.todos.apply(.add(text: "Late one"))
+  try s.todos.apply(.add(text: "Left open"))
+  s.clock.now = at(2026, 11, 24, 2)
+  expect(try s.todos.poll() == nil, true)
+  let t = try s.todos.apply(.toggle(id: try idOf(s.todos, "Late one")))
+  expect(t.groups[0].items[0].doneDay, "2026-11-23")
+  s.clock.now = at(2026, 11, 24, 4, 1)
+  let next = try s.todos.poll()
+  expect(next?.date, "2026-11-24")
+  expect(next?.groups.flatMap { $0.items }.map { $0.text }, ["Left open"])
+  expect(try s.todos.history().days.map { "\($0.date) \($0.items.map { $0.text })" }, ["2026-11-23 [\"Late one\"]"])
+}
+
+it("files items under their group, the unnamed group first, and suggests the group names") {
+  let s = try setup()
+  try s.todos.apply(.add(text: "Make the figures", group: "Paper draft"))
+  try s.todos.apply(.add(text: " Buy\nmilk "))
+  let t = try s.todos.apply(.add(text: "Rewrite the methods", group: "Paper draft", notes: "Requested by the client.\nPipeline first"))
+  expect(t.date, "2026-11-23")
+  expect(t.groups.map { $0.name }, ["", "Paper draft"])
+  expect(t.groups.map { $0.items.map { $0.text } }, [["Buy milk"], ["Make the figures", "Rewrite the methods"]])
+  expect(t.groups[1].items[1].notes, "Requested by the client.\nPipeline first")
+  expect(t.knownGroups, ["Paper draft"])
+}
+
+it("keeps a to-do planned for a later day off the list until that day, then carries it from there") {
+  let s = try setup()
+  try s.todos.apply(.add(text: "Today thing"))
+  try s.todos.apply(.add(text: "Friday thing", group: "Paper", day: "2026-11-27"))
+  expect(try flat(s.todos).map { $0.text }, ["Today thing"])
+  s.clock.now = at(2026, 11, 27, 9)
+  expect(try flat(s.todos).map { "\($0.text) \($0.carry)" }, ["Today thing 4", "Friday thing 0"])
+  s.clock.now = at(2026, 11, 29, 9)
+  expect(try flat(s.todos).map { "\($0.text) \($0.carry)" }, ["Today thing 6", "Friday thing 2"])
+}
+
+it("plans a to-do for today when the day asked for is past or malformed") {
+  let s = try setup()
+  try s.todos.apply(.add(text: "a", day: "2026-11-01"))
+  try s.todos.apply(.add(text: "b", day: "tomorrow"))
+  expect(try flat(s.todos).map { $0.day }, ["2026-11-23", "2026-11-23"])
+}
+
+it("shows a day to come with only what is planned for it, and says how many will carry into it") {
+  let s = try setup()
+  try s.todos.apply(.add(text: "Open one"))
+  try s.todos.apply(.add(text: "Open two"))
+  try s.todos.apply(.add(text: "For Friday", day: "2026-11-27"))
+  try s.todos.apply(.add(text: "For Saturday", day: "2026-11-28"))
+  let fri = try s.todos.load("2026-11-27")
+  expect(fri.groups.flatMap { $0.items }.map { $0.text }, ["For Friday"])
+  expect(fri.carried, 2)
+  expect(try s.todos.load("2026-11-26").groups, [])
+  expect(try s.todos.load().carried, 0)
+  expect(try s.todos.load("nonsense").date, "2026-11-23")
+}
+
+it("shows an earlier day with what was on the list then") {
+  let s = try setup()
+  try s.todos.apply(.add(text: "Done on Monday"))
+  try s.todos.apply(.add(text: "Done on Wednesday"))
+  try s.todos.apply(.add(text: "Still open"))
+  try s.todos.apply(.toggle(id: try idOf(s.todos, "Done on Monday")))
+  s.clock.now = at(2026, 11, 24, 9)
+  try s.todos.apply(.add(text: "Added on Tuesday"))
+  s.clock.now = at(2026, 11, 25, 9)
+  try s.todos.apply(.toggle(id: try idOf(s.todos, "Done on Wednesday")))
+  s.clock.now = at(2026, 11, 26, 9)
+  func on(_ day: String) throws -> [String] {
+    try s.todos.load(day).groups.flatMap { $0.items.map { "\($0.text)\($0.done ? "@\($0.doneDay!)" : "")" } }
+  }
+  expect(try on("2026-11-23"), ["Done on Monday@2026-11-23", "Done on Wednesday@2026-11-25", "Still open"])
+  expect(try on("2026-11-24"), ["Done on Wednesday@2026-11-25", "Still open", "Added on Tuesday"])
+  expect(try on("2026-11-26"), ["Still open", "Added on Tuesday"])
+  expect(try on("2026-11-22"), [])
+}
+
+it("moves an item to another day with its open sub-items, and never into the past") {
+  let s = try setup()
+  try s.todos.apply(.add(text: "Parent"))
+  let parent = try idOf(s.todos, "Parent")
+  try s.todos.apply(.add(text: "Child", parentId: parent))
+  let child = try idOf(s.todos, "Child")
+  try s.todos.apply(.edit(id: parent, day: "2026-11-30"))
+  expect(try flat(s.todos).count, 0)
+  expect([try s.store.getTodo(parent)!.startDay, try s.store.getTodo(child)!.startDay], ["2026-11-30", "2026-11-30"])
+  expect(try s.todos.load("2026-11-30").groups[0].items[0].children.map { $0.text }, ["Child"])
+  try s.todos.apply(.add(text: "Late child", parentId: parent))
+  expect(try s.todos.load("2026-11-30").groups[0].items[0].children.map { $0.day }, ["2026-11-30", "2026-11-30"])
+  try s.todos.apply(.edit(id: parent, day: "2026-11-01")) // the past: back to today
+  expect(try s.store.getTodo(parent)!.startDay, "2026-11-23")
+  try s.todos.apply(.edit(id: child, day: "2026-12-05")) // a sub-item goes with its parent
+  expect(try s.store.getTodo(child)!.startDay, "2026-11-23")
+}
+
+it("counts a month's finished and planned items per day") {
+  let s = try setup()
+  for t in ["a", "b", "open today"] { try s.todos.apply(.add(text: t)) }
+  try s.todos.apply(.toggle(id: try idOf(s.todos, "a")))
+  try s.todos.apply(.toggle(id: try idOf(s.todos, "b")))
+  try s.todos.apply(.add(text: "fri 1", day: "2026-11-27"))
+  try s.todos.apply(.add(text: "fri 2", day: "2026-11-27"))
+  try s.todos.apply(.add(text: "december", day: "2026-12-02"))
+  expect(try s.todos.month("2026-11"), ["2026-11-23": DayCount(done: 2, planned: 0), "2026-11-27": DayCount(done: 0, planned: 2)])
+  expect(try s.todos.month("2026-12"), ["2026-12-02": DayCount(done: 0, planned: 1)])
+  expect(try s.todos.month("2026-13x"), [:])
+  s.clock.now = at(2026, 11, 27, 9) // the planned day has come: those are simply on the list now
+  expect(try s.todos.month("2026-11")["2026-11-27"], nil)
+}
+
+it("drops what was finished yesterday from the list and shows it in the history under that day") {
+  let s = try setup()
+  try s.todos.apply(.add(text: "Collect budget numbers", group: "Grant"))
+  try s.todos.apply(.add(text: "Outline the report", group: "Grant"))
+  s.clock.now = at(2026, 11, 24, 17, 30)
+  try s.todos.apply(.toggle(id: try idOf(s.todos, "Collect budget numbers")))
+  expect(try flat(s.todos).map { "\($0.text) \($0.done)" }, ["Collect budget numbers true", "Outline the report false"])
+  s.clock.now = at(2026, 11, 25, 9)
+  expect(try flat(s.todos).map { $0.text }, ["Outline the report"])
+  let h = try s.todos.history()
+  expect(h.more, false)
+  expect(h.days.map { $0.date }, ["2026-11-24"])
+  let first = h.days[0].items[0]
+  expect([first.text, first.group, first.doneDay ?? "", "\(first.done)", "\(first.carry)"], ["Collect budget numbers", "Grant", "2026-11-24", "true", "1"])
+}
+
+it("puts a reopened item back on the list and takes it out of the history") {
+  let s = try setup()
+  try s.todos.apply(.add(text: "Call Sam"))
+  try s.todos.apply(.toggle(id: try idOf(s.todos, "Call Sam")))
+  s.clock.now = at(2026, 11, 25, 9)
+  expect(try flat(s.todos), [])
+  let id = try s.todos.history().days[0].items[0].id
+  expect(try s.todos.apply(.toggle(id: id)).groups[0].items.map { "\($0.text) \($0.done) \($0.carry)" }, ["Call Sam false 2"])
+  expect(try s.todos.history().days, [])
+}
+
+it("keeps a finished item on the list while one of its sub-items is open") {
+  let s = try setup()
+  try s.todos.apply(.add(text: "Make the figures", group: "Paper"))
+  let parent = try idOf(s.todos, "Make the figures")
+  try s.todos.apply(.add(text: "Results plot", group: "ignored", parentId: parent))
+  try s.todos.apply(.add(text: "Error bars", parentId: parent))
+  try s.todos.apply(.toggle(id: parent))
+  try s.todos.apply(.toggle(id: try idOf(s.todos, "Error bars")))
+  s.clock.now = at(2026, 11, 24, 9)
+  let top = try flat(s.todos)
+  expect(top.map { "\($0.text) \($0.done)" }, ["Make the figures true"])
+  expect(top[0].children.map { "\($0.text) \($0.done) \($0.group)" }, ["Results plot false Paper", "Error bars true Paper"])
+  // a sub-item in the history says what it belonged to
+  expect(try s.todos.history().days[0].items.first { $0.text == "Error bars" }?.parentText, "Make the figures")
+  try s.todos.apply(.toggle(id: try idOf(s.todos, "Results plot")))
+  s.clock.now = at(2026, 11, 25, 9)
+  expect(try flat(s.todos), [])
+}
+
+it("refuses an empty text, a sub-item of a sub-item and an item that is gone") {
+  let s = try setup()
+  expectThrows { try s.todos.apply(.add(text: "  \n ")) }
+  try s.todos.apply(.add(text: "Parent"))
+  let parent = try idOf(s.todos, "Parent")
+  try s.todos.apply(.add(text: "Child", parentId: parent))
+  let child = try idOf(s.todos, "Child")
+  expectThrows { try s.todos.apply(.add(text: "Grandchild", parentId: child)) }
+  expectThrows { try s.todos.apply(.edit(id: parent, text: " ")) }
+  expectThrows { try s.todos.apply(.toggle(id: 999)) }
+  expect(try s.todos.load().all.count, 2)
+}
+
+it("renames the group of an item and its sub-items together, and deletes them together") {
+  let s = try setup()
+  try s.todos.apply(.add(text: "Parent", group: "Old"))
+  let parent = try idOf(s.todos, "Parent")
+  try s.todos.apply(.add(text: "Child", parentId: parent))
+  let t = try s.todos.apply(.edit(id: parent, text: "Parent 2", group: "New"))
+  expect(t.groups.map { $0.name }, ["New"])
+  expect(t.all.map { "\($0.text) \($0.group)" }, ["Parent 2 New", "Child New"])
+  expect(try s.todos.apply(.delete(id: parent)).all, [])
+  expect(try s.store.count(), 0)
+}
+
+it("pages the history fourteen days at a time") {
+  let s = try setup()
+  for i in 0..<16 {
+    s.clock.now = at(2026, 11, 1 + i, 9)
+    try s.todos.apply(.add(text: "day \(i)"))
+    try s.todos.apply(.toggle(id: try idOf(s.todos, "day \(i)")))
+  }
+  let h = try s.todos.history()
+  expect(h.days.count, 14)
+  expect(h.more, true)
+  expect(h.days.first?.date, "2026-11-16")
+  let rest = try s.todos.history(before: h.days.last?.date)
+  expect(rest.days.map { $0.date }, ["2026-11-02", "2026-11-01"])
+  expect(rest.more, false)
+}
+
+it("keeps the groups in the order they were put in, also on a day that shows only some of them") {
+  let s = try setup()
+  try s.todos.apply(.add(text: "loose"))
+  for g in ["A", "B", "C"] { try s.todos.apply(.add(text: "in \(g)", group: g)) }
+  try s.todos.apply(.add(text: "later", group: "D", day: "2026-11-27"))
+  func names(_ day: String? = nil) throws -> [String] { try s.todos.load(day).groups.map { $0.name } }
+  expect(try names(), ["", "A", "B", "C"])
+  try s.todos.orderGroups(["C", "A", "", "B"])
+  expect(try names(), ["C", "A", "", "B"])
+  // a group never placed goes after the placed ones; one placed stays put when others are away
+  s.clock.now = at(2026, 11, 27, 9)
+  expect(try names(), ["C", "A", "", "B", "D"])
+  try s.todos.apply(.toggle(id: try idOf(s.todos, "in A")))
+  try s.todos.apply(.toggle(id: try idOf(s.todos, "in C")))
+  s.clock.now = at(2026, 11, 28, 9)
+  expect(try names(), ["", "B", "D"])
+  try s.todos.orderGroups(["D", "B", ""])
+  try s.todos.apply(.add(text: "back in A", group: "A"))
+  try s.todos.apply(.add(text: "back in C", group: "C"))
+  expect(try names(), ["C", "A", "D", "B", ""])
+  expect(mergeGroupOrder(stored: ["x", "y"], shown: ["n", "y", "x"]), ["n", "y", "x"])
+}
+
+it("puts an item where it was dropped, in another group too, and leaves the rest in order") {
+  let s = try setup()
+  for t in ["a", "b", "c"] { try s.todos.apply(.add(text: t, group: "G")) }
+  try s.todos.apply(.add(text: "x", group: "H"))
+  let id = { (t: String) in try idOf(s.todos, t) }
+  func texts(_ g: String) throws -> [String] { try s.todos.load().groups.first { $0.name == g }?.items.map { $0.text } ?? [] }
+  try s.todos.moveItem(try id("a"), order: [try id("b"), try id("c"), try id("a")])
+  expect(try texts("G"), ["b", "c", "a"])
+  try s.todos.apply(.add(text: "d", group: "G"))
+  expect(try texts("G"), ["b", "c", "a", "d"]) // a new item goes last
+  // into another group, above what is there; its sub-item comes along
+  try s.todos.apply(.add(text: "c1", parentId: try id("c")))
+  try s.todos.apply(.add(text: "c2", parentId: try id("c")))
+  try s.todos.moveItem(try id("c"), toGroup: "H", order: [try id("c"), try id("x")])
+  expect(try texts("G"), ["b", "a", "d"])
+  expect(try texts("H"), ["c", "x"])
+  expect(try s.todos.load().all.filter { $0.parentId != nil }.map { "\($0.text) \($0.group)" }, ["c1 H", "c2 H"])
+  // sub-items change places among themselves; a top-level id in the list is ignored
+  try s.todos.moveItem(try id("c2"), order: [try id("c2"), try id("x"), try id("c1")])
+  expect(try s.todos.load().all.filter { $0.parentId != nil }.map { $0.text }, ["c2", "c1"])
+  expect(try texts("H"), ["c", "x"])
+  // with one item hidden from the list handed in, it keeps its place relative to the others
+  try s.todos.moveItem(try id("d"), order: [try id("d"), try id("b")])
+  expect(try texts("G"), ["d", "a", "b"])
+}
+
+it("opens a list made before items could be moved, in the order they were added") {
+  let dir = FileManager.default.temporaryDirectory.appendingPathComponent("haru-check-\(UUID().uuidString)")
+  try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: dir) }
+  let file = dir.appendingPathComponent("todos.db").path
+  do {
+    let old = try Database(path: file)
+    try old.exec("""
+      CREATE TABLE todos (id INTEGER PRIMARY KEY AUTOINCREMENT, parentId INTEGER, grp TEXT NOT NULL DEFAULT '', text TEXT NOT NULL,
+        notes TEXT NOT NULL DEFAULT '', createdDay TEXT NOT NULL, startDay TEXT NOT NULL, doneAt INTEGER, doneDay TEXT, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL);
+      INSERT INTO todos (id, text, createdDay, startDay, createdAt, updatedAt) VALUES (3, 'first', '2026-11-20', '2026-11-20', 1, 1);
+      INSERT INTO todos (id, text, createdDay, startDay, createdAt, updatedAt) VALUES (8, 'second', '2026-11-20', '2026-11-20', 1, 1);
+      """)
+  }
+  let clock = Clock()
+  let todos = Todos(store: try Store(path: file), now: { clock.now })
+  try todos.apply(.add(text: "third"))
+  expect(try flat(todos).map { $0.text }, ["first", "second", "third"])
+  expect(try flat(todos).map { $0.must }, [false, false, false]) // nor could they be marked as a must
+  try todos.moveItem(try idOf(todos, "third"), order: [try idOf(todos, "third"), try idOf(todos, "first"), try idOf(todos, "second")])
+  expect(try flat(Todos(store: try Store(path: file), now: { clock.now })).map { $0.text }, ["third", "first", "second"])
+}
+
+it("marks a to-do as a must, by the menu or by a leading exclamation mark, and unmarks it") {
+  let s = try setup()
+  try s.todos.apply(.add(text: "Plain"))
+  try s.todos.apply(.add(text: "! Send the report"))
+  try s.todos.apply(.add(text: "！！전화하기", must: false))
+  try s.todos.apply(.add(text: "Flagged", must: true))
+  expect(try flat(s.todos).map { "\($0.text) \($0.must)" }, ["Plain false", "Send the report true", "전화하기 true", "Flagged true"])
+  expectThrows { try s.todos.apply(.add(text: "!")) } // nothing left once the mark is off
+  // a sub-item is marked on its own; marking the parent does not paint it
+  let parent = try idOf(s.todos, "Plain")
+  try s.todos.apply(.add(text: "Child", parentId: parent))
+  try s.todos.apply(.edit(id: parent, must: true))
+  expect(try s.todos.load().all.filter { $0.text == "Plain" || $0.text == "Child" }.map { $0.must }, [true, false])
+  // other edits leave the mark alone; it stays through done and into the history
+  try s.todos.apply(.edit(id: parent, text: "Plain 2"))
+  try s.todos.apply(.toggle(id: parent))
+  expect(try s.todos.history().days[0].items.map { "\($0.text) \($0.must)" }, ["Plain 2 true"])
+  try s.todos.apply(.edit(id: parent, must: false))
+  expect(try s.store.getTodo(parent)!.must, false)
+  // editing a text to start with "!" is just a text
+  try s.todos.apply(.edit(id: try idOf(s.todos, "Flagged"), text: "!important word", must: false))
+  expect(try s.todos.load().all.first { $0.text == "!important word" }?.must, false)
+}
+
+it("re-sends the list only once the day has changed") {
+  let s = try setup()
+  try s.todos.apply(.add(text: "Outline the report"))
+  s.clock.now = at(2026, 11, 23, 23, 59)
+  expect(try s.todos.poll() == nil, true)
+  s.clock.now = at(2026, 11, 24, 0, 1)
+  expect(try s.todos.poll()?.date, "2026-11-24")
+  expect(try s.todos.poll() == nil, true)
+}
+
+print(failures == 0 ? "\nall checks passed" : "\n\(failures) failed")
+exit(failures == 0 ? 0 : 1)

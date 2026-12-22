@@ -1,0 +1,28 @@
+# CLAUDE.md
+
+Haru (하루): a menu bar to-do list for macOS.
+
+## Commands
+
+```sh
+swift build                       # debug build
+swift run HaruCheck               # the checks; exits 1 when one fails
+./scripts/build-app.sh            # dist/Haru.app (release, ad-hoc signed); --install copies it to ~/Applications
+HARU_DB=/tmp/x.db swift run Haru snapshot out.png [history]   # the panel as a PNG, for looking at a UI change
+```
+
+This Mac has Command Line Tools only, no Xcode: `swift test` does not work (no XCTest, no Swift Testing), which is why the checks are an executable target. No widgets or app extensions for the same reason.
+
+## Layout
+
+- `Sources/HaruCore`: no UI. `Store.swift` is the `todos` table, `Todos.swift` the rules (`apply(TodoOp)`, `load(day)`, `history`, `month`, `poll`), `Days.swift` day and month maths on `YYYY-MM-DD` strings (civil-calendar arithmetic, no time zones), `SQLite.swift` a thin layer over the system SQLite, `Lang.swift` `L(ko, en)`.
+- `Sources/Haru`: `main.swift` (the `icon`, `path`, `snapshot` commands, else the app), `AppDelegate.swift` (status item, popover, window, ⌃⌥T hot key, login item; the activation policy is `.regular` with a Dock icon while the window is open (`Icon.swift` draws it; `Haru icon <out.png>` writes it and `scripts/build-app.sh` packs it into the bundle's `.icns`), `.accessory` otherwise), `Model.swift` (what the panel shows; after every change it reads the list again), `PanelView.swift`, `CalendarView.swift`, `HistoryView.swift`, `Editors.swift`, `DragDrop.swift` (one drop target for the whole list; `Model.plan(at:)` turns the pointer's height into the gap a dragged group or item goes into).
+- `Sources/HaruCheck/main.swift`: the checks, each named by what can be observed. New behaviour in HaruCore gets a case here.
+
+## Rules
+
+- The list lives at `~/Library/Application Support/Haru/todos.db`. Never commit a database or real to-do text; checks and examples use made-up items. `HARU_DB` points the app at another file.
+- Every string a person reads goes through `L(ko, en)` at use time, whole sentences. Dates are formatted with `displayLocale()`.
+- Every date the list uses goes through `Todos.today()` (the day starts at `dayStartHour`, default 4); `doneAt` stays the real time.
+- Fonts and text-bound lengths in the panel go through `fs(.style)` / `sz(n)` (`TextSize.swift`), never `.font(.caption)` directly, or the text-size setting skips them.
+- Two-space indent. Commit subjects short, imperative, sentence-case. README.md and README.ko.md are kept in step. Their pictures in `docs/` are drawn with `Haru snapshot` (and `Haru icon`) from a made-up list through `HARU_DB`, never from the real one; redraw them when the panel's look changes.

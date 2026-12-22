@@ -1,0 +1,112 @@
+<p align="center"><img src="docs/icon.png" alt="Haru's icon: a white checklist on an orange square" width="112"></p>
+
+<h1 align="center">Haru (하루)</h1>
+
+<p align="center"><strong>Today's to-dos in the Mac menu bar.</strong><br>Click the checklist icon, or press ⌃⌥T anywhere, and today's list drops down.</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6fa3dc" alt="MIT license"></a>
+  <a href="Package.swift"><img src="https://img.shields.io/badge/macOS-14%2B-5fae7d?logo=apple&amp;logoColor=white" alt="macOS 14 or newer"></a>
+  <a href="Package.swift"><img src="https://img.shields.io/badge/Swift-6-f05138?logo=swift&amp;logoColor=white" alt="Swift 6"></a>
+  <a href="README.ko.md"><img src="https://img.shields.io/badge/language-EN%20%2F%20KO-f0c050" alt="English and Korean"></a>
+</p>
+
+<p align="center"><strong>English</strong> · <a href="README.ko.md">한국어</a> &nbsp;|&nbsp; <a href="#why">Why</a> · <a href="#installation">Installation</a> · <a href="#controls">Controls</a> · <a href="#your-data">Your data</a> · <a href="#for-developers">For developers</a></p>
+
+<p align="center">
+  <img src="docs/panel.png" alt="The panel in light mode: a calendar, then to-dos in groups, one marked as a must" width="360">
+  &nbsp;
+  <img src="docs/panel-dark.png" alt="The same panel in dark mode" width="360">
+</p>
+
+## Why
+
+A to-do list gets looked at many times a day, so it should be one key press away, not a browser tab or a big app to switch to. Haru is a small native app (SwiftUI, about 1 MB, no dependencies) that sits in the menu bar. The number beside the icon is how many items are still open.
+
+| The list | Around it |
+|---|---|
+| ↻ **Nothing is carried over by hand.** An item stays on today's list until it is done or deleted. `↻3` says it has been there three days; from the third day it turns red. | 📅 **Calendar.** Pick any day: an earlier one shows what was on the list then, a later one what is planned. Under each day is how many items were finished (✓) or are planned. |
+| 🗂️ **Groups, sub-items, notes.** A to-do can sit in a named group, have one level of sub-items, and carry free-text notes. | 🕘 **History.** Everything finished, by day. Reopen puts an item back on today's list. |
+| ❗ **Musts.** Mark a to-do as one that has to get done and its row is drawn in colour. | 🌙 **The day starts at 4 a.m.** (changeable). What you finish at 2 a.m. counts for the evening before, and the list does not roll over at midnight. |
+| ✋ **Your own order.** Drag a to-do or a group to where you want it. | 🪟 **Menu bar or window.** The same list can stay open as an ordinary window, on top of other apps if you like. |
+
+Korean or English, following the system or chosen in the menu.
+
+> **Project status:** Built for my own daily use and still changing.
+
+---
+
+## Installation
+
+### Requirements
+
+- **macOS 14 or newer.**
+- **The Swift toolchain.** `xcode-select --install` is enough; Xcode is not needed.
+
+There is no download to install: you build the app on your own Mac, which takes about a minute.
+
+### Run
+
+```sh
+git clone https://github.com/turtle505/haru.git
+cd haru
+./scripts/build-app.sh --install   # builds dist/Haru.app and copies it to ~/Applications
+open ~/Applications/Haru.app
+```
+
+A checklist icon appears in the menu bar. If it does not, the menu bar is probably full and the icon is behind the notch: hold ⌘ and drag another icon out of the way.
+
+---
+
+## Controls
+
+| Action | How |
+|---|---|
+| Open or close the list | Click the menu bar icon, or press ⌃⌥T anywhere |
+| Add a to-do | **＋** at the top (⌘N), or **＋** on a group's heading to add to that group |
+| Finish a to-do | Click its checkbox. Click again to undo |
+| Edit | Double-click the text, or **Edit** in the row's ⋯ menu (also on right-click) |
+| Mark as a must | The **!** button that shows when the pointer is on the row, **Mark as a must** in the row's menu, or start the text with `!` when adding (`!Send the report`) |
+| Add a sub-item or notes | **Add a sub-item** and **Edit notes** in the row's menu |
+| Plan for a later day | Pick the day in the calendar and add there, or **Move to another day** in the row's menu. The item joins the list when that day comes |
+| Change the order | Drag a to-do or a group's heading; a line shows where it will land. A to-do dropped in another group joins that group. Groups also have arrows on their heading |
+| Look at another day | Open the calendar with the calendar button and pick a day; **Back to today** returns |
+| See what was finished | The clock button: everything finished, by day, with **Reopen** |
+| Delete | **Delete** in the row's menu. This is the only thing that removes an item for good, and it is not kept in the history |
+
+The ⋯ button at the top right holds the settings:
+
+- **Hide done**, **The day starts at**, **Text size**, **Language**.
+- **Open in a window**: the same list as an ordinary window that stays open. It comes back at the next launch until you close it. While it is open, ⌃⌥T brings it forward and Haru is in the Dock and the ⌘Tab list; with the window closed Haru is in the menu bar only.
+- **Keep the window on top**: the window floats above other apps, on every desktop.
+- **Start at login**.
+
+---
+
+## Your data
+
+The list is one file: `~/Library/Application Support/Haru/todos.db` (SQLite). It is outside this folder, so it is never part of the repository. Copy that file to back the list up. Nothing is sent anywhere; the app does not use the network.
+
+---
+
+## For developers
+
+```sh
+swift run HaruCheck        # the checks (a plain program: Command Line Tools ship no test framework)
+swift run Haru             # run without building the .app
+HARU_DB=/tmp/try.db swift run Haru                    # on a throwaway list
+HARU_DB=/tmp/try.db swift run Haru snapshot out.png   # draw the panel into a picture
+```
+
+```
+Sources/HaruCore/    the list: storage, rules, calendar maths; no UI
+Sources/Haru/        the app: menu bar item, panel, window
+Sources/HaruCheck/   the checks
+scripts/build-app.sh builds and installs Haru.app
+```
+
+[CLAUDE.md](CLAUDE.md) explains the structure in more detail.
+
+## License
+
+MIT
