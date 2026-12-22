@@ -29,6 +29,7 @@ final class Model: ObservableObject {
   @Published var projectList: [Project] = []
   /** the kinds projects have been given, in the order they first were */
   @Published var projectKinds: [String] = []
+  @Published var projectTracks: [String] = []
   @Published var projectEditing: ProjectEditing?
   @Published var projectConfirmDelete: Int64?
   @Published var openProjectNotes: Set<Int64> = []
@@ -99,9 +100,11 @@ final class Model: ObservableObject {
 
   init(todos: Todos) throws {
     self.todos = todos
-    projects = Projects(store: todos.store)
+    // a project's dates turn over when the list's day does
+    projects = Projects(store: todos.store, today: { todos.today() })
     projectList = try projects.list()
     projectKinds = try projects.kinds()
+    projectTracks = try projects.tracks()
     real = try todos.load()
     dayStartHour = todos.dayStartHour
     hideDone = UserDefaults.standard.bool(forKey: Keys.hideDone)
@@ -150,6 +153,7 @@ final class Model: ObservableObject {
       if let id = confirmDelete, !ids.contains(id) { confirmDelete = nil }
       projectList = try projects.list()
       projectKinds = try projects.kinds()
+      projectTracks = try projects.tracks()
       let pids = Set(projectList.map { $0.id })
       switch projectEditing {
       case .edit(let id), .notes(let id): if !pids.contains(id) { projectEditing = nil }
@@ -185,9 +189,13 @@ final class Model: ObservableObject {
   }
 
   /** Saves a new project (`p` nil) or a changed one. A name that cannot be used leaves the form open. */
-  func submitProject(_ p: Project?, name: String, summary: String, kind: String) {
+  func submitProject(_ p: Project?, _ d: ProjectDraft) {
     do {
-      if let p { try projects.update(p.id, name: name, summary: summary, kind: kind) } else { try projects.add(name: name, summary: summary, kind: kind) }
+      if let p {
+        try projects.update(p.id, name: d.name, summary: d.summary, kind: d.kind, track: d.track, startDay: d.startDay ?? "")
+      } else {
+        try projects.add(name: d.name, summary: d.summary, kind: d.kind, track: d.track, startDay: d.startDay)
+      }
       projectEditing = nil
     } catch { say(error.localizedDescription) }
     refresh()
@@ -211,6 +219,11 @@ final class Model: ObservableObject {
 
   func setKind(_ p: Project, _ kind: String) {
     attempt { try projects.update(p.id, kind: kind) }
+    refresh()
+  }
+
+  func setTrack(_ p: Project, _ track: String) {
+    attempt { try projects.update(p.id, track: track) }
     refresh()
   }
 

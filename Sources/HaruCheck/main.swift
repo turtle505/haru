@@ -427,6 +427,61 @@ it("gives a project a kind in the manager's own words, and offers the kinds in u
   expect(try p.list()[0].kind, "Benchmark")
 }
 
+it("gives a project a track beside its kind") {
+  let s = try setup()
+  let p = Projects(store: s.store)
+  let a = try p.add(name: "Cell typing", kind: "Application", track: "Paper")
+  try p.add(name: "Lab grant", track: "Grant")
+  try p.add(name: "Second paper", track: "paper")
+  expect(try p.list().map { "\($0.kind)|\($0.track)" }, ["Application|Paper", "|Grant", "|Paper"])
+  expect(try p.tracks(), ["Paper", "Grant"])
+  expect(try p.kinds(), ["Application"])
+  try p.update(a, track: "")
+  expect(try p.list()[0].track, "")
+  expect(try p.list()[0].kind, "Application")
+}
+
+it("dates a project's start when it leaves planned and its end when it is closed") {
+  let s = try setup()
+  var day = "2026-11-23"
+  let p = Projects(store: s.store, today: { day })
+  let a = try p.add(name: "Waiting")
+  let b = try p.add(name: "Running", status: .active)
+  let c = try p.add(name: "Given", startDay: "2026-09-01")
+  expect(try p.list().map { "\($0.name) \($0.startDay ?? "-") \($0.endDay ?? "-")" }, ["Running 2026-11-23 -", "Waiting - -", "Given 2026-09-01 -"])
+  day = "2026-12-01"
+  try p.update(a, status: .active)
+  try p.update(c, status: .review) // a start already given is kept
+  try p.update(b, summary: "x") // nothing about dates
+  var l = try p.list()
+  expect(l.map { "\($0.name) \($0.startDay ?? "-")" }, ["Running 2026-11-23", "Waiting 2026-12-01", "Given 2026-09-01"])
+  day = "2026-12-20"
+  try p.update(a, status: .completed)
+  try p.update(b, status: .dropped)
+  l = try p.list()
+  expect(l.map { "\($0.name) \($0.endDay ?? "-")" }, ["Given -", "Waiting 2026-12-20", "Running 2026-12-20"])
+  day = "2026-12-25"
+  try p.update(a, summary: "still closed") // the end does not move
+  expect(try p.list().first { $0.id == a }?.endDay, "2026-12-20")
+  try p.update(a, status: .active) // opened again: no end, the start as it was
+  expect(try p.list().first { $0.id == a }.map { "\($0.startDay ?? "-") \($0.endDay ?? "-")" }, "2026-12-01 -")
+  try p.update(c, startDay: "2026-08-15")
+  expect(try p.list().first { $0.id == c }?.startDay, "2026-08-15")
+  try p.update(c, startDay: "")
+  expect(try p.list().first { $0.id == c }?.startDay, nil)
+}
+
+it("counts the time between two days in years, months and days") {
+  func f(_ a: String, _ b: String) -> String { let s = span(a, b); return "\(s.years) \(s.months) \(s.days)" }
+  expect(f("2026-09-01", "2026-09-01"), "0 0 0")
+  expect(f("2026-09-01", "2026-09-30"), "0 0 29")
+  expect(f("2026-09-01", "2026-12-22"), "0 3 21")
+  expect(f("2026-01-31", "2026-03-01"), "0 1 1")
+  expect(f("2025-12-22", "2026-12-22"), "1 0 0")
+  expect(f("2024-02-29", "2026-03-01"), "2 0 1")
+  expect(f("2026-12-22", "2026-09-01"), "0 0 0")
+}
+
 it("refuses a project with no name or with a name already taken") {
   let s = try setup()
   let p = Projects(store: s.store)
@@ -478,7 +533,7 @@ it("opens a list made before there were projects, or before they had kinds") {
   }
   let store = try Store(path: file)
   let p = Projects(store: store)
-  expect(try p.list().map { "\($0.name)|\($0.kind)" }, ["Earlier|"])
+  expect(try p.list().map { "\($0.name)|\($0.kind)|\($0.track)|\($0.startDay ?? "-")" }, ["Earlier|||-"])
   try p.add(name: "First", kind: "Method")
   expect(try p.list().map { "\($0.name)|\($0.kind)" }, ["Earlier|", "First|Method"])
   expect(try store.count(), 1)

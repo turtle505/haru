@@ -44,19 +44,52 @@ func kindColor(_ kind: String, among kinds: [String]) -> Color {
   kindColors[(kinds.firstIndex { $0.lowercased() == kind.lowercased() } ?? 0) % kindColors.count]
 }
 
+/** A kind is a filled round tag; a track (`outlined`) a box with only its edge drawn, so the two read apart. */
 struct KindChip: View {
   let kind: String
   let kinds: [String]
+  var outlined = false
   var body: some View {
-    let c = kindColor(kind, among: kinds)
+    // tracks take the colours from the other end, so the first track is not the first kind's colour
+    let i = kinds.firstIndex { $0.lowercased() == kind.lowercased() } ?? 0
+    let c = outlined ? kindColors[(kindColors.count - 1 - i % kindColors.count)] : kindColor(kind, among: kinds)
     Text(kind)
       .font(fs(.caption2).weight(.medium))
       .foregroundStyle(c)
       .padding(.horizontal, 5)
       .padding(.vertical, 1)
-      .background(Capsule().fill(c.opacity(0.16)))
+      .background { if outlined { RoundedRectangle(cornerRadius: 4).strokeBorder(c.opacity(0.75), lineWidth: 1) } else { Capsule().fill(c.opacity(0.16)) } }
       .fixedSize()
   }
+}
+
+/** "3개월 21일", "1년 2개월", "12일": the time between two days, the way it is said. */
+func spanText(_ from: String, _ to: String) -> String {
+  let s = span(from, to)
+  if s.years > 0 { return s.months > 0 ? L("\(s.years)년 \(s.months)개월", "\(s.years) yr \(s.months) mo") : L("\(s.years)년", "\(s.years) yr") }
+  if s.months > 0 { return s.days > 0 ? L("\(s.months)개월 \(s.days)일", "\(s.months) mo \(s.days) d") : L("\(s.months)개월", "\(s.months) mo") }
+  return L("\(s.days)일", s.days == 1 ? "1 day" : "\(s.days) days")
+}
+
+/** The line under a project that says when it started and how long ago; nil when it has no dates. */
+func dateLine(_ p: Project, today: String) -> String? {
+  guard let start = p.startDay else { return p.endDay.map { L("\($0) 종료", "Closed \($0)") } }
+  if let end = p.endDay {
+    return end > start ? "\(start) ~ \(end) · \(spanText(start, end))" : "\(start) ~ \(end)"
+  }
+  if start > today { return L("\(start) 시작 예정 · \(spanText(today, start)) 뒤", "Starts \(start) · in \(spanText(today, start))") }
+  if start == today { return L("\(start) · 오늘 시작", "\(start) · started today") }
+  return L("\(start) 시작 · \(spanText(start, today))째", "Started \(start) · \(spanText(start, today)) ago")
+}
+
+/** What the project form hands back. */
+struct ProjectDraft {
+  var name = ""
+  var summary = ""
+  var kind = ""
+  var track = ""
+  /** nil = no start day */
+  var startDay: String?
 }
 
 struct ProjectsView: View {
@@ -66,7 +99,7 @@ struct ProjectsView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         if m.projectEditing == .add {
-          ProjectEditor(known: m.projectKinds, save: { name, summary, kind in m.submitProject(nil, name: name, summary: summary, kind: kind) }, cancel: { m.projectEditing = nil })
+          ProjectEditor(today: m.real.today, kinds: m.projectKinds, tracks: m.projectTracks, save: { m.submitProject(nil, $0) }, cancel: { m.projectEditing = nil })
         }
         ForEach(ProjectStatus.allCases, id: \.self) { s in
           let rows = m.projectList.filter { $0.status == s }
@@ -124,7 +157,7 @@ private struct ProjectRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       if m.projectEditing == .edit(p.id) {
-        ProjectEditor(name: p.name, summary: p.summary, kind: p.kind, known: m.projectKinds, save: { name, summary, kind in m.submitProject(p, name: name, summary: summary, kind: kind) }, cancel: { m.projectEditing = nil })
+        ProjectEditor(ProjectDraft(name: p.name, summary: p.summary, kind: p.kind, track: p.track, startDay: p.startDay), today: m.real.today, kinds: m.projectKinds, tracks: m.projectTracks, save: { m.submitProject(p, $0) }, cancel: { m.projectEditing = nil })
       } else {
         line
       }
@@ -160,6 +193,7 @@ private struct ProjectRow: View {
             .fontWeight(.semibold)
             .foregroundStyle(p.status.closed ? Color.secondary : Color.primary)
             .fixedSize(horizontal: false, vertical: true)
+          if !p.track.isEmpty { KindChip(kind: p.track, kinds: m.projectTracks, outlined: true).opacity(p.status.closed ? 0.6 : 1) }
           if !p.kind.isEmpty { KindChip(kind: p.kind, kinds: m.projectKinds).opacity(p.status.closed ? 0.6 : 1) }
           if p.openTodos > 0 {
             Text(L("남은 할 일 \(p.openTodos)", "\(p.openTodos) to do"))
@@ -182,6 +216,9 @@ private struct ProjectRow: View {
         }
         if !p.summary.isEmpty {
           Text(inline(p.summary)).font(fs(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        if let d = dateLine(p, today: m.real.today) {
+          Text(d).font(fs(.caption).monospacedDigit()).foregroundStyle(.tertiary)
         }
       }
       .onTapGesture(count: 2) { m.projectEditing = .edit(p.id) }
@@ -226,6 +263,17 @@ private struct ProjectRow: View {
         Button(L("종류 없음", "No kind")) { m.setKind(p, "") }
       }
     }
+    if !m.projectTracks.isEmpty {
+      Menu(L("트랙", "Track")) {
+        ForEach(m.projectTracks, id: \.self) { k in
+          Button { m.setTrack(p, k) } label: {
+            if k.lowercased() == p.track.lowercased() { Label(k, systemImage: "checkmark") } else { Text(k) }
+          }
+        }
+        Divider()
+        Button(L("트랙 없음", "No track")) { m.setTrack(p, "") }
+      }
+    }
     Divider()
     Button(L("삭제", "Delete"), role: .destructive) { m.projectConfirmDelete = p.id }
   }
@@ -245,51 +293,69 @@ private struct ProjectRow: View {
   }
 }
 
-/** A project's name, the line saying what it is, and its kind (typed, or picked from the ones in use). */
+/** A project's name, the line saying what it is, its track and kind (typed, or picked from the ones in use) and the day it started. */
 struct ProjectEditor: View {
-  @State var name: String
-  @State var summary: String
-  @State var kind: String
-  let known: [String]
-  let save: (String, String, String) -> Void
+  @State var d: ProjectDraft
+  @State var dated: Bool
+  @State var date: Date
+  let kinds: [String]
+  let tracks: [String]
+  let save: (ProjectDraft) -> Void
   let cancel: () -> Void
   @FocusState private var focused: Bool
 
-  init(name: String = "", summary: String = "", kind: String = "", known: [String] = [], save: @escaping (String, String, String) -> Void, cancel: @escaping () -> Void) {
-    _name = State(initialValue: name)
-    _summary = State(initialValue: summary)
-    _kind = State(initialValue: kind)
-    self.known = known
+  init(_ draft: ProjectDraft = ProjectDraft(), today: String, kinds: [String] = [], tracks: [String] = [], save: @escaping (ProjectDraft) -> Void, cancel: @escaping () -> Void) {
+    _d = State(initialValue: draft)
+    _dated = State(initialValue: draft.startDay != nil)
+    _date = State(initialValue: dateOf(draft.startDay ?? today))
+    self.kinds = kinds
+    self.tracks = tracks
     self.save = save
     self.cancel = cancel
   }
 
-  private func submit() { save(name, summary, kind) }
+  private func submit() {
+    var out = d
+    out.startDay = dated ? localDate(date) : nil
+    save(out)
+  }
+
+  private func tag(_ placeholder: String, _ text: Binding<String>, _ known: [String], _ help: String) -> some View {
+    HStack(spacing: 4) {
+      TextField(placeholder, text: text)
+        .textFieldStyle(.roundedBorder)
+        .onSubmit(submit)
+      if !known.isEmpty {
+        Menu {
+          ForEach(known, id: \.self) { k in Button(k) { text.wrappedValue = k } }
+        } label: {
+          Image(systemName: "chevron.down")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(help)
+      }
+    }
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
-      TextField(L("프로젝트 이름", "Project name"), text: $name)
+      TextField(L("프로젝트 이름", "Project name"), text: $d.name)
         .textFieldStyle(.roundedBorder)
         .focused($focused)
         .onSubmit(submit)
-      TextField(L("한 줄 설명 (선택)", "What it is, in a line (optional)"), text: $summary)
+      TextField(L("한 줄 설명 (선택)", "What it is, in a line (optional)"), text: $d.summary)
         .textFieldStyle(.roundedBorder)
         .onSubmit(submit)
+      HStack(spacing: 8) {
+        tag(L("트랙 (선택)", "Track (optional)"), $d.track, tracks, L("쓰고 있는 트랙", "Tracks in use"))
+        tag(L("종류 (선택)", "Kind (optional)"), $d.kind, kinds, L("쓰고 있는 종류", "Kinds in use"))
+      }
       HStack(spacing: 6) {
-        TextField(L("종류 (선택)", "Kind (optional)"), text: $kind)
-          .textFieldStyle(.roundedBorder)
-          .frame(maxWidth: sz(150))
-          .onSubmit(submit)
-        if !known.isEmpty {
-          Menu {
-            ForEach(known, id: \.self) { k in Button(k) { kind = k } }
-          } label: {
-            Image(systemName: "chevron.down")
-          }
-          .menuStyle(.borderlessButton)
-          .menuIndicator(.hidden)
-          .fixedSize()
-          .help(L("쓰고 있는 종류", "Kinds in use"))
+        Toggle(L("시작일", "Start day"), isOn: $dated).toggleStyle(.checkbox)
+        if dated {
+          DatePicker("", selection: $date, displayedComponents: .date).labelsHidden().datePickerStyle(.field)
         }
         Spacer()
         SaveCancel(save: submit, cancel: cancel)

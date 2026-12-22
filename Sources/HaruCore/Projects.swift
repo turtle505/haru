@@ -1,6 +1,6 @@
-// Projects: what is planned, under way, on hold or closed, each with a line saying what it is. They live beside the
-// to-dos in the same file and know nothing of days. The only tie to the list is by name: a project whose name is
-// also a group's shows how many to-dos are still open in that group.
+// Projects: what is planned, under way, on hold or closed, each with a line saying what it is. They live beside
+// the to-dos in the same file. The only tie to the list is by name: a project whose name is also a group's shows
+// how many to-dos are still open in that group.
 import Foundation
 
 public enum ProjectStatus: String, CaseIterable {
@@ -20,6 +20,12 @@ public struct Project: Identifiable, Equatable {
   public var notes: String
   /** what sort of project it is, in the manager's own words ("Method", "Application"); "" is none */
   public var kind = ""
+  /** what it is for, in the manager's own words ("Paper", "Grant", "Coursework"); "" is none */
+  public var track = ""
+  /** the day it started or is to start (YYYY-MM-DD); nil while that is not known */
+  public var startDay: String?
+  /** the day it was completed or dropped; nil while it is open */
+  public var endDay: String?
   /** open to-dos in the group of the same name, sub-items included */
   public var openTodos = 0
 }
@@ -29,13 +35,32 @@ public struct ProjectError: Error, LocalizedError {
   public var errorDescription: String? { message }
 }
 
+/** Whole years, months and days from one day to a later one, the way a person counts them (Jan 31 to Mar 1 is 1 month 1 day). */
+public func span(_ from: String, _ to: String) -> (years: Int, months: Int, days: Int) {
+  guard isDay(from), isDay(to), from <= to else { return (0, 0, 0) }
+  let months = (0...).lazy.map { $0 + 1 }.first { shiftMonthDay(from, $0) > to }! - 1
+  let anchor = shiftMonthDay(from, months)
+  return (months / 12, months % 12, carryDays(anchor, to))
+}
+
+/** `day` moved on by `n` months; a day the month does not have becomes its last one (Jan 31 + 1 month = Feb 28). */
+func shiftMonthDay(_ day: String, _ n: Int) -> String {
+  let month = shiftMonth(monthOf(day), n)
+  let d = Int(day.suffix(2)) ?? 1
+  let last = Int(shiftDay(shiftMonth(month, 1) + "-01", -1).suffix(2)) ?? 28
+  return month + "-" + String(format: "%02d", min(d, last))
+}
+
 public final class Projects {
   private let db: Database
   private let now: () -> Date
+  private let today: () -> String
 
-  public init(store: Store, now: @escaping () -> Date = { Date() }) {
+  /** `today` is the day a start or an end is dated with; left out, it is the calendar day of `now`. */
+  public init(store: Store, now: @escaping () -> Date = { Date() }, today: (() -> String)? = nil) {
     db = store.db
     self.now = now
+    self.today = today ?? { localDate(now()) }
   }
 
   private func ms() -> Int64 { Int64(now().timeIntervalSince1970 * 1000) }
@@ -52,31 +77,36 @@ public final class Projects {
       let name = r["name"]?.text ?? ""
       return Project(
         id: r["id"]?.int ?? 0, name: name, status: ProjectStatus(rawValue: r["status"]?.text ?? "") ?? .planned,
-        summary: r["summary"]?.text ?? "", notes: r["notes"]?.text ?? "", kind: r["kind"]?.text ?? "", openTodos: open[key(name)] ?? 0)
+        summary: r["summary"]?.text ?? "", notes: r["notes"]?.text ?? "", kind: r["kind"]?.text ?? "", track: r["track"]?.text ?? "",
+        startDay: r["startDay"]?.text.flatMap { isDay($0) ? $0 : nil }, endDay: r["endDay"]?.text.flatMap { isDay($0) ? $0 : nil },
+        openTodos: open[key(name)] ?? 0)
     }
     return ProjectStatus.allCases.flatMap { s in all.filter { $0.status == s } }
   }
 
-  /** The kinds in use, in the order each was first given: the form offers them, and a kind's colour is its place here. */
-  public func kinds() throws -> [String] {
+  /** The values of a tag column in use, in the order each was first given. */
+  private func inUse(_ column: String) throws -> [String] {
     var seen = Set<String>()
-    return try db.query("SELECT kind FROM projects WHERE kind != '' ORDER BY id").compactMap { $0["kind"]?.text }.filter { seen.insert(key($0)).inserted }
+    return try db.query("SELECT \(column) AS v FROM projects WHERE \(column) != '' ORDER BY id").compactMap { $0["v"]?.text }.filter { seen.insert(key($0)).inserted }
   }
 
-  /** A kind typed again in other capitals is the kind already there. */
-  private func kindAs(_ raw: String) throws -> String {
+  /** The kinds in use, in the order each was first given: the form offers them, and a kind's colour is its place here. */
+  public func kinds() throws -> [String] { try inUse("kind") }
+  /** The tracks in use, likewise. */
+  public func tracks() throws -> [String] { try inUse("track") }
+
+  /** A tag typed again in other capitals is the one already there. */
+  private func tagAs(_ raw: String, among known: [String]) -> String {
     let k = clean(raw)
-    return try kinds().first { key($0) == key(k) } ?? k
-  }
-
-  private func nameTaken(_ name: String, except id: Int64? = nil) throws -> Bool {
-    try list().contains { $0.id != id && key($0.name) == key(name) }
+    return known.first { key($0) == key(k) } ?? k
   }
 
   private func checked(_ raw: String, except id: Int64? = nil) throws -> String {
     let name = clean(raw)
     if name.isEmpty { throw ProjectError(message: L("프로젝트 이름을 적어 주세요.", "A project needs a name.")) }
-    if try nameTaken(name, except: id) { throw ProjectError(message: L("같은 이름의 프로젝트가 이미 있습니다: \(name)", "There is already a project called \(name).")) }
+    if try list().contains(where: { $0.id != id && key($0.name) == key(name) }) {
+      throw ProjectError(message: L("같은 이름의 프로젝트가 이미 있습니다: \(name)", "There is already a project called \(name)."))
+    }
     return name
   }
 
@@ -84,25 +114,44 @@ public final class Projects {
     (try db.query("SELECT coalesce(max(pos), 0) + 1 AS p FROM projects").first?["p"]?.int) ?? 1
   }
 
-  /** A new project starts as planned, last among them. */
+  private func day(_ d: String?) -> SQLValue { d.map { .text($0) } ?? .null }
+
+  /**
+   * A new project starts as planned, last among them. `startDay` is the day it started or will; left out, a
+   * project that is not merely planned started today, and a planned one has no start yet.
+   */
   @discardableResult
-  public func add(name: String, summary: String = "", kind: String = "", status: ProjectStatus = .planned) throws -> Int64 {
+  public func add(name: String, summary: String = "", kind: String = "", track: String = "", startDay: String? = nil, status: ProjectStatus = .planned) throws -> Int64 {
     let name = try checked(name)
     let t = ms()
+    let start = startDay.flatMap { isDay($0) ? $0 : nil } ?? (status == .planned ? nil : today())
     try db.query(
-      "INSERT INTO projects (name, status, summary, kind, notes, pos, createdAt, updatedAt) VALUES (?, ?, ?, ?, '', ?, ?, ?)",
-      [.text(name), .text(status.rawValue), .text(clean(summary)), .text(try kindAs(kind)), .int(try nextPos()), .int(t), .int(t)])
+      "INSERT INTO projects (name, status, summary, kind, track, startDay, endDay, notes, pos, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?)",
+      [.text(name), .text(status.rawValue), .text(clean(summary)), .text(tagAs(kind, among: try kinds())), .text(tagAs(track, among: try tracks())),
+       day(start), day(status.closed ? today() : nil), .int(try nextPos()), .int(t), .int(t)])
     return db.lastInsertId
   }
 
-  /** Changes what is given. A project whose status changes goes to the end of the ones already in that status. */
-  public func update(_ id: Int64, name: String? = nil, summary: String? = nil, notes: String? = nil, kind: String? = nil, status: ProjectStatus? = nil) throws {
+  /**
+   * Changes what is given. `startDay` "" takes the start away. A project whose status changes goes to the end of
+   * the ones already in that status; leaving "planned" with no start dates the start today, closing it dates the
+   * end today, and opening it again takes the end away.
+   */
+  public func update(_ id: Int64, name: String? = nil, summary: String? = nil, notes: String? = nil, kind: String? = nil, track: String? = nil,
+                     startDay: String? = nil, status: ProjectStatus? = nil) throws {
     guard let cur = try list().first(where: { $0.id == id }) else { return }
     let newName = try name.map { try checked($0, except: id) } ?? cur.name
-    let moved = status != nil && status != cur.status
+    let to = status ?? cur.status
+    let moved = to != cur.status
+    var start = cur.startDay
+    if let s = startDay { start = isDay(s) ? s : nil }
+    if moved && to != .planned && start == nil && startDay == nil { start = today() }
+    let end = to.closed ? (cur.endDay ?? today()) : nil
     try db.query(
-      "UPDATE projects SET name = ?, summary = ?, notes = ?, kind = ?, status = ?, pos = ?, updatedAt = ? WHERE id = ?",
-      [.text(newName), .text(summary.map(clean) ?? cur.summary), .text(notes.map(clean) ?? cur.notes), .text(try kind.map(kindAs) ?? cur.kind), .text((status ?? cur.status).rawValue),
+      "UPDATE projects SET name = ?, summary = ?, notes = ?, kind = ?, track = ?, startDay = ?, endDay = ?, status = ?, pos = ?, updatedAt = ? WHERE id = ?",
+      [.text(newName), .text(summary.map(clean) ?? cur.summary), .text(notes.map(clean) ?? cur.notes),
+       .text(try kind.map { tagAs($0, among: try kinds()) } ?? cur.kind), .text(try track.map { tagAs($0, among: try tracks()) } ?? cur.track),
+       day(start), day(end), .text(to.rawValue),
        moved ? .int(try nextPos()) : (try db.query("SELECT pos FROM projects WHERE id = ?", [.int(id)]).first?["pos"] ?? .int(0)), .int(ms()), .int(id)])
   }
 

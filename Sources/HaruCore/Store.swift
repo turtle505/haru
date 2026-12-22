@@ -77,7 +77,8 @@ public final class Store {
       CREATE TABLE IF NOT EXISTS projects (
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'planned',
         summary TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', pos INTEGER NOT NULL DEFAULT 0,
-        createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT '');
+        createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT '',
+        track TEXT NOT NULL DEFAULT '', startDay TEXT, endDay TEXT);
       """)
     // a list from before items could be moved: they were in the order they were added
     let cols = try db.query("PRAGMA table_info(todos)").compactMap { $0["name"]?.text }
@@ -86,8 +87,18 @@ public final class Store {
     }
     // and from before one could be marked as a must: none is
     // projects from before one could be given a kind: none has one
-    if !(try db.query("PRAGMA table_info(projects)").compactMap { $0["name"]?.text }).contains("kind") {
-      try db.exec("ALTER TABLE projects ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
+    let pcols = try db.query("PRAGMA table_info(projects)").compactMap { $0["name"]?.text }
+    if !pcols.contains("kind") { try db.exec("ALTER TABLE projects ADD COLUMN kind TEXT NOT NULL DEFAULT ''") }
+    // nor a track, nor dates: one that was already past "planned" started the day it was written down, and one
+    // already closed ended the day it was last touched
+    if !pcols.contains("track") {
+      try db.exec("""
+        ALTER TABLE projects ADD COLUMN track TEXT NOT NULL DEFAULT '';
+        ALTER TABLE projects ADD COLUMN startDay TEXT;
+        ALTER TABLE projects ADD COLUMN endDay TEXT;
+        UPDATE projects SET startDay = date(createdAt / 1000, 'unixepoch', 'localtime') WHERE status != 'planned';
+        UPDATE projects SET endDay = date(updatedAt / 1000, 'unixepoch', 'localtime') WHERE status IN ('completed', 'dropped');
+        """)
     }
     if !cols.contains("must") { try db.exec("ALTER TABLE todos ADD COLUMN must INTEGER NOT NULL DEFAULT 0") }
   }
