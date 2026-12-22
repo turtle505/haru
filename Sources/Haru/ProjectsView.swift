@@ -37,8 +37,10 @@ func statusColor(_ s: ProjectStatus) -> Color {
 
 /** The palette of the tags; `Projects.tagColors()` says which of these each kind and track has. */
 private let kindColors: [Color] = [
-  Color(red: 0.20, green: 0.52, blue: 0.90), Color(red: 0.86, green: 0.36, blue: 0.56), Color(red: 0.16, green: 0.64, blue: 0.62),
-  Color(red: 0.80, green: 0.52, blue: 0.14), Color(red: 0.50, green: 0.46, blue: 0.86), Color(red: 0.46, green: 0.60, blue: 0.24),
+  // calm, greyed colours only, and no pink
+  // (blue, ochre, teal, violet, sage, brown: neighbours in the list are far apart, since the first tags are the ones seen most)
+  Color(red: 0.27, green: 0.47, blue: 0.72), Color(red: 0.72, green: 0.54, blue: 0.22), Color(red: 0.20, green: 0.56, blue: 0.55),
+  Color(red: 0.47, green: 0.45, blue: 0.72), Color(red: 0.45, green: 0.57, blue: 0.30), Color(red: 0.60, green: 0.45, blue: 0.35),
 ]
 
 /** Each tag's place in the palette, read again with the projects (see `Model.refresh`). */
