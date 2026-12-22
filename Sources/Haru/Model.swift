@@ -27,6 +27,8 @@ final class Model: ObservableObject {
   /** which of the two lists the panel shows */
   @Published var tab: Tab = .today
   @Published var projectList: [Project] = []
+  /** the kinds projects have been given, in the order they first were */
+  @Published var projectKinds: [String] = []
   @Published var projectEditing: ProjectEditing?
   @Published var projectConfirmDelete: Int64?
   @Published var openProjectNotes: Set<Int64> = []
@@ -91,6 +93,7 @@ final class Model: ObservableObject {
     self.todos = todos
     projects = Projects(store: todos.store)
     projectList = try projects.list()
+    projectKinds = try projects.kinds()
     real = try todos.load()
     dayStartHour = todos.dayStartHour
     hideDone = UserDefaults.standard.bool(forKey: Keys.hideDone)
@@ -138,6 +141,7 @@ final class Model: ObservableObject {
       }
       if let id = confirmDelete, !ids.contains(id) { confirmDelete = nil }
       projectList = try projects.list()
+      projectKinds = try projects.kinds()
       let pids = Set(projectList.map { $0.id })
       switch projectEditing {
       case .edit(let id), .notes(let id): if !pids.contains(id) { projectEditing = nil }
@@ -173,9 +177,9 @@ final class Model: ObservableObject {
   }
 
   /** Saves a new project (`p` nil) or a changed one. A name that cannot be used leaves the form open. */
-  func submitProject(_ p: Project?, name: String, summary: String) {
+  func submitProject(_ p: Project?, name: String, summary: String, kind: String) {
     do {
-      if let p { try projects.update(p.id, name: name, summary: summary) } else { try projects.add(name: name, summary: summary) }
+      if let p { try projects.update(p.id, name: name, summary: summary, kind: kind) } else { try projects.add(name: name, summary: summary, kind: kind) }
       projectEditing = nil
     } catch { say(error.localizedDescription) }
     refresh()
@@ -194,6 +198,11 @@ final class Model: ObservableObject {
     attempt { try projects.update(p.id, status: s) }
     // it went into a folded section: open it, so the project does not seem to vanish
     foldedStatuses.remove(s)
+    refresh()
+  }
+
+  func setKind(_ p: Project, _ kind: String) {
+    attempt { try projects.update(p.id, kind: kind) }
     refresh()
   }
 

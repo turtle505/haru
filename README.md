@@ -82,8 +82,9 @@ A checklist icon appears in the menu bar. If it does not, the menu bar is probab
 
 | Action | How |
 |---|---|
-| Add a project | **＋** at the top (⌘N): a name and, if you like, a line saying what it is. It starts as Planned |
+| Add a project | **＋** at the top (⌘N): a name and, if you like, a line saying what it is and a kind. It starts as Planned |
 | Change the status | Click the round status mark on the row and pick one: Active, Review, Planned, On Hold, Completed or Dropped. Projects are listed under their status in that order; Completed and Dropped start folded, and a click on any heading folds or unfolds it |
+| Give it a kind | Type a word of your own in the **Kind** field when adding or editing (say `Method` or `Application`). It shows as a coloured tag beside the name. Kinds already in use can be picked from the field's ▾ and from **Kind** in the row's menu |
 | Edit, notes | Double-click the name, or **Edit** and **Edit notes** in the row's ⋯ menu |
 | Change the order | Drag a project to another place among those of the same status |
 | See its to-dos | A project whose name is also a group's shows how many to-dos are still open in that group (`3 to do`). Nothing has to be linked: the same name is enough |

@@ -35,6 +35,30 @@ func statusColor(_ s: ProjectStatus) -> Color {
   }
 }
 
+/** A kind's colour: its place among the kinds in use, so each keeps its colour as others are added after it. */
+private let kindColors: [Color] = [
+  Color(red: 0.20, green: 0.52, blue: 0.90), Color(red: 0.86, green: 0.36, blue: 0.56), Color(red: 0.16, green: 0.64, blue: 0.62),
+  Color(red: 0.80, green: 0.52, blue: 0.14), Color(red: 0.50, green: 0.46, blue: 0.86), Color(red: 0.46, green: 0.60, blue: 0.24),
+]
+func kindColor(_ kind: String, among kinds: [String]) -> Color {
+  kindColors[(kinds.firstIndex { $0.lowercased() == kind.lowercased() } ?? 0) % kindColors.count]
+}
+
+struct KindChip: View {
+  let kind: String
+  let kinds: [String]
+  var body: some View {
+    let c = kindColor(kind, among: kinds)
+    Text(kind)
+      .font(fs(.caption2).weight(.medium))
+      .foregroundStyle(c)
+      .padding(.horizontal, 5)
+      .padding(.vertical, 1)
+      .background(Capsule().fill(c.opacity(0.16)))
+      .fixedSize()
+  }
+}
+
 struct ProjectsView: View {
   @ObservedObject var m: Model
 
@@ -42,7 +66,7 @@ struct ProjectsView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         if m.projectEditing == .add {
-          ProjectEditor(save: { name, summary in m.submitProject(nil, name: name, summary: summary) }, cancel: { m.projectEditing = nil })
+          ProjectEditor(known: m.projectKinds, save: { name, summary, kind in m.submitProject(nil, name: name, summary: summary, kind: kind) }, cancel: { m.projectEditing = nil })
         }
         ForEach(ProjectStatus.allCases, id: \.self) { s in
           let rows = m.projectList.filter { $0.status == s }
@@ -100,7 +124,7 @@ private struct ProjectRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       if m.projectEditing == .edit(p.id) {
-        ProjectEditor(name: p.name, summary: p.summary, save: { name, summary in m.submitProject(p, name: name, summary: summary) }, cancel: { m.projectEditing = nil })
+        ProjectEditor(name: p.name, summary: p.summary, kind: p.kind, known: m.projectKinds, save: { name, summary, kind in m.submitProject(p, name: name, summary: summary, kind: kind) }, cancel: { m.projectEditing = nil })
       } else {
         line
       }
@@ -136,6 +160,7 @@ private struct ProjectRow: View {
             .fontWeight(.semibold)
             .foregroundStyle(p.status.closed ? Color.secondary : Color.primary)
             .fixedSize(horizontal: false, vertical: true)
+          if !p.kind.isEmpty { KindChip(kind: p.kind, kinds: m.projectKinds).opacity(p.status.closed ? 0.6 : 1) }
           if p.openTodos > 0 {
             Text(L("남은 할 일 \(p.openTodos)", "\(p.openTodos) to do"))
               .font(fs(.caption2).monospacedDigit())
@@ -190,6 +215,17 @@ private struct ProjectRow: View {
     Button(L("수정", "Edit")) { m.projectEditing = .edit(p.id) }
     Button(p.notes.isEmpty ? L("메모 쓰기", "Add notes") : L("메모 고치기", "Edit notes")) { m.projectEditing = .notes(p.id) }
     Menu(L("상태", "Status")) { statusChoices }
+    if !m.projectKinds.isEmpty {
+      Menu(L("종류", "Kind")) {
+        ForEach(m.projectKinds, id: \.self) { k in
+          Button { m.setKind(p, k) } label: {
+            if k.lowercased() == p.kind.lowercased() { Label(k, systemImage: "checkmark") } else { Text(k) }
+          }
+        }
+        Divider()
+        Button(L("종류 없음", "No kind")) { m.setKind(p, "") }
+      }
+    }
     Divider()
     Button(L("삭제", "Delete"), role: .destructive) { m.projectConfirmDelete = p.id }
   }
@@ -209,33 +245,54 @@ private struct ProjectRow: View {
   }
 }
 
-/** A project's name and the line saying what it is. */
+/** A project's name, the line saying what it is, and its kind (typed, or picked from the ones in use). */
 struct ProjectEditor: View {
   @State var name: String
   @State var summary: String
-  let save: (String, String) -> Void
+  @State var kind: String
+  let known: [String]
+  let save: (String, String, String) -> Void
   let cancel: () -> Void
   @FocusState private var focused: Bool
 
-  init(name: String = "", summary: String = "", save: @escaping (String, String) -> Void, cancel: @escaping () -> Void) {
+  init(name: String = "", summary: String = "", kind: String = "", known: [String] = [], save: @escaping (String, String, String) -> Void, cancel: @escaping () -> Void) {
     _name = State(initialValue: name)
     _summary = State(initialValue: summary)
+    _kind = State(initialValue: kind)
+    self.known = known
     self.save = save
     self.cancel = cancel
   }
+
+  private func submit() { save(name, summary, kind) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       TextField(L("프로젝트 이름", "Project name"), text: $name)
         .textFieldStyle(.roundedBorder)
         .focused($focused)
-        .onSubmit { save(name, summary) }
+        .onSubmit(submit)
       TextField(L("한 줄 설명 (선택)", "What it is, in a line (optional)"), text: $summary)
         .textFieldStyle(.roundedBorder)
-        .onSubmit { save(name, summary) }
-      HStack {
+        .onSubmit(submit)
+      HStack(spacing: 6) {
+        TextField(L("종류 (선택)", "Kind (optional)"), text: $kind)
+          .textFieldStyle(.roundedBorder)
+          .frame(maxWidth: sz(150))
+          .onSubmit(submit)
+        if !known.isEmpty {
+          Menu {
+            ForEach(known, id: \.self) { k in Button(k) { kind = k } }
+          } label: {
+            Image(systemName: "chevron.down")
+          }
+          .menuStyle(.borderlessButton)
+          .menuIndicator(.hidden)
+          .fixedSize()
+          .help(L("쓰고 있는 종류", "Kinds in use"))
+        }
         Spacer()
-        SaveCancel(save: { save(name, summary) }, cancel: cancel)
+        SaveCancel(save: submit, cancel: cancel)
       }
     }
     .onAppear { focused = true }

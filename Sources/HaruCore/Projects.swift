@@ -18,6 +18,8 @@ public struct Project: Identifiable, Equatable {
   /** one line, shown under the name */
   public var summary: String
   public var notes: String
+  /** what sort of project it is, in the manager's own words ("Method", "Application"); "" is none */
+  public var kind = ""
   /** open to-dos in the group of the same name, sub-items included */
   public var openTodos = 0
 }
@@ -50,9 +52,21 @@ public final class Projects {
       let name = r["name"]?.text ?? ""
       return Project(
         id: r["id"]?.int ?? 0, name: name, status: ProjectStatus(rawValue: r["status"]?.text ?? "") ?? .planned,
-        summary: r["summary"]?.text ?? "", notes: r["notes"]?.text ?? "", openTodos: open[key(name)] ?? 0)
+        summary: r["summary"]?.text ?? "", notes: r["notes"]?.text ?? "", kind: r["kind"]?.text ?? "", openTodos: open[key(name)] ?? 0)
     }
     return ProjectStatus.allCases.flatMap { s in all.filter { $0.status == s } }
+  }
+
+  /** The kinds in use, in the order each was first given: the form offers them, and a kind's colour is its place here. */
+  public func kinds() throws -> [String] {
+    var seen = Set<String>()
+    return try db.query("SELECT kind FROM projects WHERE kind != '' ORDER BY id").compactMap { $0["kind"]?.text }.filter { seen.insert(key($0)).inserted }
+  }
+
+  /** A kind typed again in other capitals is the kind already there. */
+  private func kindAs(_ raw: String) throws -> String {
+    let k = clean(raw)
+    return try kinds().first { key($0) == key(k) } ?? k
   }
 
   private func nameTaken(_ name: String, except id: Int64? = nil) throws -> Bool {
@@ -72,23 +86,23 @@ public final class Projects {
 
   /** A new project starts as planned, last among them. */
   @discardableResult
-  public func add(name: String, summary: String = "", status: ProjectStatus = .planned) throws -> Int64 {
+  public func add(name: String, summary: String = "", kind: String = "", status: ProjectStatus = .planned) throws -> Int64 {
     let name = try checked(name)
     let t = ms()
     try db.query(
-      "INSERT INTO projects (name, status, summary, notes, pos, createdAt, updatedAt) VALUES (?, ?, ?, '', ?, ?, ?)",
-      [.text(name), .text(status.rawValue), .text(clean(summary)), .int(try nextPos()), .int(t), .int(t)])
+      "INSERT INTO projects (name, status, summary, kind, notes, pos, createdAt, updatedAt) VALUES (?, ?, ?, ?, '', ?, ?, ?)",
+      [.text(name), .text(status.rawValue), .text(clean(summary)), .text(try kindAs(kind)), .int(try nextPos()), .int(t), .int(t)])
     return db.lastInsertId
   }
 
   /** Changes what is given. A project whose status changes goes to the end of the ones already in that status. */
-  public func update(_ id: Int64, name: String? = nil, summary: String? = nil, notes: String? = nil, status: ProjectStatus? = nil) throws {
+  public func update(_ id: Int64, name: String? = nil, summary: String? = nil, notes: String? = nil, kind: String? = nil, status: ProjectStatus? = nil) throws {
     guard let cur = try list().first(where: { $0.id == id }) else { return }
     let newName = try name.map { try checked($0, except: id) } ?? cur.name
     let moved = status != nil && status != cur.status
     try db.query(
-      "UPDATE projects SET name = ?, summary = ?, notes = ?, status = ?, pos = ?, updatedAt = ? WHERE id = ?",
-      [.text(newName), .text(summary.map(clean) ?? cur.summary), .text(notes.map(clean) ?? cur.notes), .text((status ?? cur.status).rawValue),
+      "UPDATE projects SET name = ?, summary = ?, notes = ?, kind = ?, status = ?, pos = ?, updatedAt = ? WHERE id = ?",
+      [.text(newName), .text(summary.map(clean) ?? cur.summary), .text(notes.map(clean) ?? cur.notes), .text(try kind.map(kindAs) ?? cur.kind), .text((status ?? cur.status).rawValue),
        moved ? .int(try nextPos()) : (try db.query("SELECT pos FROM projects WHERE id = ?", [.int(id)]).first?["pos"] ?? .int(0)), .int(ms()), .int(id)])
   }
 

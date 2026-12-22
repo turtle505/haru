@@ -410,6 +410,23 @@ it("keeps projects by status, under way first and closed last, a new one planned
   expect("\(t.name)|\(t.summary)|\(t.notes)|\(t.status.rawValue)", "Thesis v2||line one\nline two|active")
 }
 
+it("gives a project a kind in the manager's own words, and offers the kinds in use") {
+  let s = try setup()
+  let p = Projects(store: s.store)
+  let a = try p.add(name: "Cell typing", kind: " Application ")
+  let b = try p.add(name: "New encoder", kind: "Method")
+  try p.add(name: "Atlas", kind: "application") // other capitals: the kind already there
+  try p.add(name: "Untyped")
+  expect(try p.list().map { $0.kind }, ["Application", "Method", "Application", ""])
+  expect(try p.kinds(), ["Application", "Method"])
+  try p.update(a, kind: "Benchmark")
+  try p.update(b, kind: "")
+  expect(try p.list().map { $0.kind }, ["Benchmark", "", "Application", ""])
+  expect(try p.kinds(), ["Benchmark", "Application"])
+  try p.update(a, summary: "kept") // a change of something else leaves the kind
+  expect(try p.list()[0].kind, "Benchmark")
+}
+
 it("refuses a project with no name or with a name already taken") {
   let s = try setup()
   let p = Projects(store: s.store)
@@ -440,7 +457,7 @@ it("shows on a project how many to-dos are open in the group of the same name, a
   expect(try s.store.count(), 5)
 }
 
-it("opens a list made before there were projects, with none") {
+it("opens a list made before there were projects, or before they had kinds") {
   let dir = FileManager.default.temporaryDirectory.appendingPathComponent("haru-check-\(UUID().uuidString)")
   try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
   defer { try? FileManager.default.removeItem(at: dir) }
@@ -450,11 +467,20 @@ it("opens a list made before there were projects, with none") {
     try old.addTodo(parentId: nil, grp: "", text: "Kept", notes: "", createdDay: "2026-11-23")
     try old.db.exec("DROP TABLE projects")
   }
+  do {
+    // and one made before a project could be given a kind
+    let old = try Database(path: file)
+    try old.exec("""
+      CREATE TABLE projects (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'planned',
+        summary TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', pos INTEGER NOT NULL DEFAULT 0, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL);
+      INSERT INTO projects (name, pos, createdAt, updatedAt) VALUES ('Earlier', 1, 1, 1);
+      """)
+  }
   let store = try Store(path: file)
   let p = Projects(store: store)
-  expect(try p.list().count, 0)
-  try p.add(name: "First")
-  expect(try p.list().map { $0.name }, ["First"])
+  expect(try p.list().map { "\($0.name)|\($0.kind)" }, ["Earlier|"])
+  try p.add(name: "First", kind: "Method")
+  expect(try p.list().map { "\($0.name)|\($0.kind)" }, ["Earlier|", "First|Method"])
   expect(try store.count(), 1)
 }
 

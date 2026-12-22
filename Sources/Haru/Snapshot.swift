@@ -13,6 +13,7 @@ func snapshot(to file: String, history: Bool, drop: String? = nil) throws {
     model.tab = .projects
     if let id = model.projectList.first(where: { !$0.notes.isEmpty })?.id { model.openProjectNotes.insert(id) }
     if CommandLine.arguments.contains("unfold") { model.foldedStatuses = [] }
+    if CommandLine.arguments.contains("adding") { model.projectEditing = .add }
   }
   if let id = model.real.all.first(where: { !$0.notes.isEmpty })?.id { model.openNotes.insert(id) }
   if let s = ProcessInfo.processInfo.environment["HARU_SCALE"].flatMap(Double.init) { model.textScale = s }

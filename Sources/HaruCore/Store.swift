@@ -77,7 +77,7 @@ public final class Store {
       CREATE TABLE IF NOT EXISTS projects (
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'planned',
         summary TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', pos INTEGER NOT NULL DEFAULT 0,
-        createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL);
+        createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT '');
       """)
     // a list from before items could be moved: they were in the order they were added
     let cols = try db.query("PRAGMA table_info(todos)").compactMap { $0["name"]?.text }
@@ -85,6 +85,10 @@ public final class Store {
       try db.exec("ALTER TABLE todos ADD COLUMN pos INTEGER NOT NULL DEFAULT 0; UPDATE todos SET pos = id;")
     }
     // and from before one could be marked as a must: none is
+    // projects from before one could be given a kind: none has one
+    if !(try db.query("PRAGMA table_info(projects)").compactMap { $0["name"]?.text }).contains("kind") {
+      try db.exec("ALTER TABLE projects ADD COLUMN kind TEXT NOT NULL DEFAULT ''")
+    }
     if !cols.contains("must") { try db.exec("ALTER TABLE todos ADD COLUMN must INTEGER NOT NULL DEFAULT 0") }
   }
 
