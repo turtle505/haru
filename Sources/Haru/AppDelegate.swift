@@ -51,8 +51,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     // the list rolls over when the day changes, even if nothing is clicked
     timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.model.poll() }
-    // ⌃⌥T from anywhere
-    hotKey = HotKey(keyCode: kVK_ANSI_T, modifiers: controlKey | optionKey) { [weak self] in self?.hotKeyPressed() }
+    model.shortcutChanged = { [weak self] in self?.applyShortcut() }
+    applyShortcut()
   }
 
   /** The number of open items beside the icon; nothing when the list is clear. */
@@ -61,7 +61,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     statusItem.button?.title = n > 0 ? " \(n)" : ""
   }
 
-  /** ⌃⌥T: with the window open it brings the window forward, otherwise it opens and closes the menu bar panel. */
+  /** The shortcut chosen in the menu, from anywhere. */
+  private func applyShortcut() {
+    hotKey = nil // let go of the old one first
+    guard let s = Shortcut.named(model.shortcut) else { return }
+    hotKey = HotKey(keyCode: kVK_ANSI_T, modifiers: s.modifiers) { [weak self] in self?.hotKeyPressed() }
+    if hotKey == nil { model.say(L("\(s.label)는 다른 앱이 쓰고 있어 등록하지 못했습니다.", "\(s.label) is taken by another app.")) }
+  }
+
+  /** The shortcut: with the window open it brings the window forward, otherwise it opens and closes the menu bar panel. */
   private func hotKeyPressed() {
     if let w = window, w.isVisible, !popover.isShown {
       if w.isKeyWindow && NSApp.isActive { return }
@@ -173,6 +181,8 @@ enum Keys {
   static let windowOpen = "windowOpen"
   static let onTop = "windowOnTop"
   static let textScale = "textScale"
+  /** a `Shortcut.id`, or "" for none */
+  static let shortcut = "shortcut"
 }
 
 /** Start at login, through the system's own list (System Settings › General › Login Items). Only a built .app can be registered. */

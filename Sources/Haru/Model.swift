@@ -55,6 +55,13 @@ final class Model: ObservableObject {
   var onChange: (() -> Void)?
   var openWindow: (() -> Void)?
   var onTopChanged: (() -> Void)?
+  var shortcutChanged: (() -> Void)?
+  @Published var shortcut: String = UserDefaults.standard.string(forKey: Keys.shortcut) ?? Shortcut.standard {
+    didSet {
+      UserDefaults.standard.set(shortcut, forKey: Keys.shortcut)
+      shortcutChanged?()
+    }
+  }
   /** the window floats above other windows */
   @Published var onTop: Bool = UserDefaults.standard.bool(forKey: Keys.onTop) {
     didSet {

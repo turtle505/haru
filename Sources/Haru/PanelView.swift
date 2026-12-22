@@ -133,8 +133,11 @@ private struct SettingsMenu: View {
           loginOn = LoginItem.isOn
         }))
       }
+      Picker(L("어디서나 여는 단축키", "Shortcut from anywhere"), selection: $m.shortcut) {
+        ForEach(Shortcut.all, id: \.id) { s in Text(s.label).tag(s.id) }
+        Text(L("사용 안 함", "None")).tag("")
+      }
       Divider()
-      Text(L("어디서나 ⌃⌥T 로 열고 닫기", "⌃⌥T opens and closes it from anywhere"))
       Button(L("하루 종료", "Quit Haru")) { NSApp.terminate(nil) }
     } label: {
       Image(systemName: "ellipsis.circle")

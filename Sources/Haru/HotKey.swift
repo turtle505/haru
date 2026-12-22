@@ -26,3 +26,18 @@ final class HotKey {
     if let handler { RemoveEventHandler(handler) }
   }
 }
+
+/** The shortcuts the menu offers, all on T. "" is none. Other apps take some of these (window managers like ⌃⌥), hence a choice. */
+struct Shortcut {
+  let id: String
+  let label: String
+  let modifiers: Int
+  static let all = [
+    Shortcut(id: "ctrl-shift", label: "⌃⇧T", modifiers: controlKey | shiftKey),
+    Shortcut(id: "opt-shift", label: "⌥⇧T", modifiers: optionKey | shiftKey),
+    Shortcut(id: "ctrl-opt-cmd", label: "⌃⌥⌘T", modifiers: controlKey | optionKey | cmdKey),
+    Shortcut(id: "ctrl-opt", label: "⌃⌥T", modifiers: controlKey | optionKey),
+  ]
+  static let standard = "ctrl-shift"
+  static func named(_ id: String) -> Shortcut? { all.first { $0.id == id } }
+}
