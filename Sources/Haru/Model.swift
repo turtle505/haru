@@ -11,6 +11,8 @@ enum Editing: Equatable {
   case day(Int64)
   /** `group` nil = the panel's own ＋, which also asks for the group */
   case add(group: String?, parent: Int64?)
+  /** renaming a group */
+  case group(String)
 }
 
 enum Tab { case today, projects }
@@ -152,6 +154,7 @@ final class Model: ObservableObject {
       switch editing {
       case .edit(let id), .notes(let id), .day(let id): if !ids.contains(id) { editing = nil }
       case .add(_, let parent?): if !ids.contains(parent) { editing = nil }
+      case .group(let name): if !shown.groups.contains(where: { $0.name == name }) { editing = nil }
       default: break
       }
       if let id = confirmDelete, !ids.contains(id) { confirmDelete = nil }
@@ -198,6 +201,11 @@ final class Model: ObservableObject {
     do {
       if let p {
         try projects.update(p.id, name: d.name, summary: d.summary, kind: d.kind, track: d.track, startDay: d.startDay ?? "", status: d.status)
+        // the group of its to-dos goes by the project's name: it follows a new name
+        let name = d.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name != p.name {
+          for g in try todos.store.todoGroups(limit: 1000) where g.lowercased() == p.name.lowercased() { try todos.renameGroup(g, to: name) }
+        }
       } else {
         try projects.add(name: d.name, summary: d.summary, kind: d.kind, track: d.track, startDay: d.startDay, status: d.status)
       }
@@ -295,7 +303,21 @@ final class Model: ObservableObject {
     if day != it.day { apply(.edit(id: it.id, day: day)) }
   }
 
-  // ---- the order of the groups
+  // ---- the groups
+
+  /** Projects still open, by name: offered as groups, so a to-do can be filed under one (the project then counts it). */
+  var projectNames: [String] { projectList.filter { !$0.status.closed }.map { $0.name } }
+  /** group names used lately that are not a project's */
+  var otherGroups: [String] {
+    let taken = Set(projectNames.map { $0.lowercased() })
+    return shown.knownGroups.filter { !taken.contains($0.lowercased()) }
+  }
+
+  func submitGroupName(_ from: String, to raw: String) {
+    editing = nil
+    attempt { try todos.renameGroup(from, to: raw) }
+    refresh()
+  }
 
   func orderGroups(_ names: [String]) {
     if names == shown.groups.map({ $0.name }) { return }

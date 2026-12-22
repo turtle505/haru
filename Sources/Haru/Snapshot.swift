@@ -9,6 +9,8 @@ func snapshot(to file: String, history: Bool, drop: String? = nil) throws {
   applyLanguage()
   let model = try Model(todos: Todos(store: Store(path: databasePath()), dayStartHour: 4))
   if history { model.openHistory() }
+  if CommandLine.arguments.contains("renaming"), let g = model.real.groups.first(where: { !$0.name.isEmpty }) { model.editing = .group(g.name) }
+  if CommandLine.arguments.contains("newtodo") { model.editing = .add(group: nil, parent: nil) }
   if CommandLine.arguments.contains("projects") {
     model.tab = .projects
     if let id = model.projectList.first(where: { !$0.notes.isEmpty })?.id { model.openProjectNotes.insert(id) }

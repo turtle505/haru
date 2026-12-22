@@ -388,6 +388,29 @@ it("re-sends the list only once the day has changed") {
   expect(try s.todos.poll() == nil, true)
 }
 
+it("renames a group with everything in it, and joins it to a group that has the new name") {
+  let s = try setup()
+  try s.todos.apply(.add(text: "A1", group: "Alpha"))
+  try s.todos.apply(.add(text: "A2", group: "Alpha"))
+  try s.todos.apply(.add(text: "A2 child", parentId: try idOf(s.todos, "A2")))
+  try s.todos.apply(.add(text: "B1", group: "Beta"))
+  try s.todos.apply(.add(text: "Loose"))
+  try s.todos.apply(.toggle(id: try idOf(s.todos, "A1")))
+  try s.todos.orderGroups(["Beta", "Alpha", ""])
+  try s.todos.renameGroup("Alpha", to: "  Thesis ")
+  var l = try s.todos.load()
+  expect(l.groups.map { "\($0.name):\($0.items.map { $0.text }.joined(separator: ","))" }, ["Beta:B1", "Thesis:A1,A2", ":Loose"])
+  expect(l.all.first { $0.text == "A2 child" }?.group, "Thesis")
+  expect(try s.todos.history().days.first?.items.first?.group, "Thesis") // the finished one too
+  try s.todos.renameGroup("Thesis", to: "Beta")
+  l = try s.todos.load()
+  expect(l.groups.map { "\($0.name):\($0.items.map { $0.text }.joined(separator: ","))" }, ["Beta:A1,A2,B1", ":Loose"])
+  try s.todos.renameGroup("Beta", to: "")
+  expect(try s.todos.load().groups.map { $0.name }, [""])
+  try s.todos.renameGroup("", to: "Nope") // the ungrouped ones have no name to change
+  expect(try s.todos.load().groups.map { $0.name }, [""])
+}
+
 it("keeps projects by status, under way first and closed last, a new one planned") {
   let s = try setup()
   let p = Projects(store: s.store, now: { s.clock.now })

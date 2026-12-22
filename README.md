@@ -71,6 +71,8 @@ A checklist icon appears in the menu bar. If it does not, the menu bar is probab
 | Mark as a must | The **!** button that shows when the pointer is on the row, **Mark as a must** in the row's menu, or start the text with `!` when adding (`!Send the report`) |
 | Add a sub-item or notes | **Add a sub-item** and **Edit notes** in the row's menu |
 | Plan for a later day | Pick the day in the calendar and add there, or **Move to another day** in the row's menu. The item joins the list when that day comes |
+| File a to-do under a project | The ▾ beside the group field lists your open projects first, then groups used lately. A to-do in a group named like a project is counted on that project |
+| Rename a group | Double-click its heading, or the pencil that shows when the pointer is on it. Every to-do in it follows; a name another group has joins the two. Renaming a project renames the group of its to-dos with it |
 | Change the order | Drag a to-do or a group's heading; a line shows where it will land. A to-do dropped in another group joins that group. Groups also have arrows on their heading |
 | Look at another day | Open the calendar with the calendar button and pick a day; **Back to today** returns |
 | See what was finished | The clock button: everything finished, by day, with **Reopen** |

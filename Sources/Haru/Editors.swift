@@ -27,16 +27,18 @@ struct LineEditor: View {
   let placeholder: String
   let withGroup: Bool
   let known: [String]
+  let projects: [String]
   let save: (String, String?) -> Void
   let cancel: () -> Void
   @FocusState private var focused: Bool
 
-  init(text: String = "", placeholder: String, group: String? = nil, known: [String] = [], save: @escaping (String, String?) -> Void, cancel: @escaping () -> Void) {
+  init(text: String = "", placeholder: String, group: String? = nil, known: [String] = [], projects: [String] = [], save: @escaping (String, String?) -> Void, cancel: @escaping () -> Void) {
     _text = State(initialValue: text)
     _group = State(initialValue: group ?? "")
     self.placeholder = placeholder
     withGroup = group != nil
     self.known = known
+    self.projects = projects
     self.save = save
     self.cancel = cancel
   }
@@ -55,16 +57,21 @@ struct LineEditor: View {
             .textFieldStyle(.roundedBorder)
             .frame(maxWidth: sz(150))
             .onSubmit(submit)
-          if !known.isEmpty {
+          if !known.isEmpty || !projects.isEmpty {
             Menu {
-              ForEach(known, id: \.self) { g in Button(g) { group = g } }
+              if !projects.isEmpty {
+                Section(L("프로젝트", "Projects")) { ForEach(projects, id: \.self) { g in Button(g) { group = g } } }
+              }
+              if !known.isEmpty {
+                Section(L("최근 쓴 묶음", "Groups used lately")) { ForEach(known, id: \.self) { g in Button(g) { group = g } } }
+              }
             } label: {
               Image(systemName: "chevron.down")
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help(L("최근 쓴 묶음", "Groups used lately"))
+            .help(L("프로젝트나 최근 쓴 묶음에서 고르기", "Pick a project or a group used lately"))
           }
         }
         Spacer()

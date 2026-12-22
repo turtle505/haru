@@ -251,6 +251,23 @@ public final class Store {
     }
   }
 
+  /**
+   * Gives a group another name: every to-do in it, finished ones too, and its place among the groups. A name
+   * another group already has puts the two together, at that group's place.
+   */
+  public func renameGroup(_ from: String, to: String) throws {
+    if from == to { return }
+    try db.transaction {
+      try db.query("UPDATE todos SET grp = ? WHERE grp = ?", [.text(to), .text(from)])
+      let taken = try db.query("SELECT 1 FROM group_order WHERE name = ?", [.text(to)]).isEmpty == false
+      if taken {
+        try db.query("DELETE FROM group_order WHERE name = ?", [.text(from)])
+      } else {
+        try db.query("UPDATE group_order SET name = ? WHERE name = ?", [.text(to), .text(from)])
+      }
+    }
+  }
+
   public func count() throws -> Int {
     Int(try db.query("SELECT count(*) AS n FROM todos").first?["n"]?.int ?? 0)
   }

@@ -118,7 +118,7 @@ struct PanelView: View {
         if adding {
           LineEditor(
             placeholder: m.isFuture ? L("\(shortDay(m.viewDay ?? "")) 에 할 일", "To-do for \(shortDay(m.viewDay ?? ""))") : L("새 할 일", "New to-do"),
-            group: "", known: td.knownGroups,
+            group: "", known: m.otherGroups, projects: m.projectNames,
             save: { text, group in m.submitAdd(text: text, group: group) },
             cancel: { m.editing = nil })
         }
@@ -202,10 +202,22 @@ private struct GroupView: View {
     let t = tally(group.items)
     let adding = m.editing == .add(group: group.name, parent: nil)
     VStack(alignment: .leading, spacing: 6) {
+      if m.editing == .group(group.name) {
+        LineEditor(text: group.name, placeholder: L("묶음 이름", "Group name"), save: { text, _ in m.submitGroupName(group.name, to: text) }, cancel: { m.editing = nil })
+      } else {
       HStack(spacing: 6) {
         Text(group.name.isEmpty ? L("할 일", "To-dos") : group.name).font(fs(.subheadline).weight(.semibold))
+          .onTapGesture(count: 2) { if !group.name.isEmpty { m.editing = .group(group.name) } }
+          .help(group.name.isEmpty ? "" : L("더블클릭해서 이름 바꾸기", "Double-click to rename"))
         Text("\(t.done)/\(t.total)").font(fs(.caption).monospacedDigit()).foregroundStyle(.secondary)
         Spacer()
+        if !group.name.isEmpty {
+          Button { m.editing = .group(group.name) } label: { Image(systemName: "pencil") }
+            .buttonStyle(.borderless)
+            .font(fs(.caption))
+            .opacity(hover ? 1 : 0)
+            .help(L("묶음 이름 바꾸기", "Rename the group"))
+        }
         // the group's place in the list: the arrows, or drag the heading onto another group
         if m.shown.groups.count > 1 {
           let names = m.shown.groups.map { $0.name }
@@ -228,9 +240,14 @@ private struct GroupView: View {
       }
       .contentShape(Rectangle())
       .onHover { hover = $0 }
+      .contextMenu {
+        if !group.name.isEmpty { Button(L("묶음 이름 바꾸기", "Rename the group")) { m.editing = .group(group.name) } }
+        Button(L("이 묶음에 추가", "Add to this group")) { m.editing = .add(group: group.name, parent: nil) }
+      }
       .onDrag {
         m.dragging = .group(group.name)
         return NSItemProvider(object: group.name as NSString)
+      }
       }
       ForEach(shown) { it in
         // an item and its sub-items are one block: that is what moves, and what another item is dropped beside
@@ -275,7 +292,7 @@ private struct ItemRow: View {
     VStack(alignment: .leading, spacing: 5) {
       if m.editing == .edit(it.id) {
         LineEditor(
-          text: it.text, placeholder: L("할 일", "To-do"), group: top ? it.group : nil, known: m.shown.knownGroups,
+          text: it.text, placeholder: L("할 일", "To-do"), group: top ? it.group : nil, known: m.otherGroups, projects: m.projectNames,
           save: { text, group in m.submitEdit(it, text: text, group: group) },
           cancel: { m.editing = nil })
       } else {

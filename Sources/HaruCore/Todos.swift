@@ -243,6 +243,12 @@ public final class Todos {
     return try load()
   }
 
+  /** Renames a named group (see `Store.renameGroup`); an emptied name puts its to-dos among the ungrouped ones. */
+  public func renameGroup(_ from: String, to raw: String) throws {
+    if from.isEmpty { return }
+    try store.renameGroup(from, to: raw.trimmingCharacters(in: .whitespacesAndNewlines))
+  }
+
   /** Puts the groups on screen in a new order (`names`, every group of the list in view, first to last). */
   public func orderGroups(_ names: [String]) throws {
     try store.setGroupOrder(mergeGroupOrder(stored: try store.groupOrder(), shown: names))
