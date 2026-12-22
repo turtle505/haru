@@ -65,34 +65,34 @@ struct Flow: Layout {
   }
 }
 
-/** A small grey tag to click: a group to file the to-do under. `icon` marks the ones that are projects. */
-struct PickChip: View {
+/** A line of a list to pick from: a mark, a name, and a tick when it is the one chosen. */
+struct PickLine: View {
   let label: String
-  var icon: String?
+  let icon: String
   let on: Bool
-  let dim: Bool
   let action: () -> Void
+  @State private var hover = false
   var body: some View {
     Button(action: action) {
-      HStack(spacing: 3) {
-        if let icon { Image(systemName: icon).font(fs(.caption2)) }
-        Text(label).font(fs(.caption2).weight(.medium)).lineLimit(1)
+      HStack(spacing: 7) {
+        Image(systemName: icon).font(fs(.caption)).foregroundStyle(.secondary).frame(width: sz(16))
+        Text(label).font(fs(.callout)).lineLimit(1)
+        Spacer(minLength: 4)
+        if on { Image(systemName: "checkmark").font(fs(.caption).weight(.semibold)).foregroundStyle(Color.accentColor) }
       }
-      .foregroundStyle(on ? Color.white : Color.primary.opacity(0.75))
       .padding(.horizontal, 6)
-      .padding(.vertical, 2)
-      .background(Capsule().fill(on ? Color.accentColor : Color.secondary.opacity(0.14)))
-      .opacity(dim ? 0.5 : 1)
-      .fixedSize()
+      .padding(.vertical, 4)
+      .background(RoundedRectangle(cornerRadius: 5).fill(Color.secondary.opacity(hover ? 0.14 : 0)))
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    .onHover { hover = $0 }
   }
 }
 
 /**
- * One line of text, as a card. `group` (non-nil) adds a row for the group: a field to type it in, and beside it
- * the open projects and the groups used lately as tags to click.
+ * One line of text, as a card. `group` (non-nil) adds a row for the group: a field to type it in, and a toggle
+ * that unfolds the open projects and the groups used lately as a list to pick from.
  */
 struct LineEditor: View {
   @State var text: String
@@ -132,10 +132,13 @@ struct LineEditor: View {
     .controlSize(.small)
   }
 
-  private func chip(_ name: String, icon: String? = nil) -> some View {
-    let typed = group.trimmingCharacters(in: .whitespaces).lowercased()
-    let on = name.lowercased() == typed
-    return PickChip(label: name, icon: icon, on: on, dim: !on && !typed.isEmpty) { group = on ? "" : name }
+  /** One line of the list to pick from: choosing it fills the field and folds the list. */
+  private func pick(_ name: String, icon: String) -> some View {
+    let on = name.lowercased() == group.trimmingCharacters(in: .whitespaces).lowercased()
+    return PickLine(label: name, icon: icon, on: on) {
+      group = on ? "" : name
+      if !on { picking = false }
+    }
   }
 
   var body: some View {
@@ -185,16 +188,17 @@ struct LineEditor: View {
         .padding(.horizontal, 10)
         .padding(.top, 8)
         .padding(.bottom, picking && !(projects.isEmpty && known.isEmpty) ? 0 : 8)
-        // every project and group, on as many lines as they take, once asked for
+        // every project and group, one to a line, once asked for
         if picking && (!projects.isEmpty || !known.isEmpty) {
-          Flow(spacing: 5) {
-            ForEach(projects, id: \.self) { chip($0, icon: "folder") }
-            ForEach(known, id: \.self) { chip($0) }
+          VStack(alignment: .leading, spacing: 0) {
+            ForEach(projects, id: \.self) { pick($0, icon: "folder") }
+            if !projects.isEmpty && !known.isEmpty { Divider().padding(.vertical, 3) }
+            ForEach(known, id: \.self) { pick($0, icon: "tray") }
           }
           .padding(.leading, 10 + sz(44) + 8)
           .padding(.trailing, 10)
-          .padding(.top, 6)
-          .padding(.bottom, 8)
+          .padding(.top, 5)
+          .padding(.bottom, 7)
         }
         Divider()
         HStack(spacing: 8) {
