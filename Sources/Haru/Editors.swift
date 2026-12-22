@@ -31,6 +31,40 @@ struct FormCard<Content: View>: View {
   }
 }
 
+/** Lays its views out left to right and starts a new line when one does not fit, like words in a paragraph. */
+struct Flow: Layout {
+  var spacing: CGFloat = 5
+
+  private func lines(_ subviews: Subviews, width: CGFloat) -> (frames: [CGRect], height: CGFloat) {
+    var frames: [CGRect] = []
+    var x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0
+    for v in subviews {
+      let size = v.sizeThatFits(.unspecified)
+      if x > 0 && x + size.width > width {
+        x = 0
+        y += lineHeight + spacing
+        lineHeight = 0
+      }
+      frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+      x += size.width + spacing
+      lineHeight = max(lineHeight, size.height)
+    }
+    return (frames, y + lineHeight)
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let width = proposal.width ?? .infinity
+    let l = lines(subviews, width: width)
+    return CGSize(width: width.isFinite ? width : (l.frames.map { $0.maxX }.max() ?? 0), height: l.height)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    for (v, f) in zip(subviews, lines(subviews, width: bounds.width).frames) {
+      v.place(at: CGPoint(x: bounds.minX + f.minX, y: bounds.minY + f.minY), proposal: ProposedViewSize(f.size))
+    }
+  }
+}
+
 /** A small grey tag to click: a group to file the to-do under. `icon` marks the ones that are projects. */
 struct PickChip: View {
   let label: String
@@ -127,16 +161,22 @@ struct LineEditor: View {
             .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.10)))
             .frame(width: sz(120))
             .onSubmit(submit)
-          ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 5) {
-              ForEach(projects, id: \.self) { chip($0, icon: "folder") }
-              ForEach(known, id: \.self) { chip($0) }
-            }
-            .padding(.vertical, 1)
-          }
+          Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.top, 8)
+        .padding(.bottom, projects.isEmpty && known.isEmpty ? 8 : 0)
+        // every project and group in sight, on as many lines as they take: nothing to scroll or guess at
+        if !projects.isEmpty || !known.isEmpty {
+          Flow(spacing: 5) {
+            ForEach(projects, id: \.self) { chip($0, icon: "folder") }
+            ForEach(known, id: \.self) { chip($0) }
+          }
+          .padding(.leading, 10 + sz(44) + 8)
+          .padding(.trailing, 10)
+          .padding(.top, 6)
+          .padding(.bottom, 8)
+        }
         Divider()
         HStack(spacing: 8) {
           Text(L("↩ 저장 · esc 취소 · 맨 앞에 ! 를 붙이면 꼭 할 일", "↩ saves · esc cancels · start with ! for a must"))

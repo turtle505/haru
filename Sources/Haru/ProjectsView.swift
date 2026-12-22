@@ -377,21 +377,23 @@ struct ProjectEditor: View {
   }
 
   /** A tag typed in, with the ones in use beside it: a click on one puts it in (or takes it out again). */
-  private func tagRow(_ label: String, _ placeholder: String, _ text: Binding<String>, _ known: [String], outlined: Bool) -> some View {
+  @ViewBuilder private func tagRow(_ label: String, _ placeholder: String, _ text: Binding<String>, _ known: [String], outlined: Bool) -> some View {
     row(label) {
       box(placeholder, text)
-      ScrollView(.horizontal, showsIndicators: false) {
-        HStack(spacing: 5) {
-          ForEach(known, id: \.self) { k in
-            let on = k.lowercased() == text.wrappedValue.trimmingCharacters(in: .whitespaces).lowercased()
-            Button { text.wrappedValue = on ? "" : k } label: {
-              KindChip(kind: k, outlined: outlined).opacity(on || text.wrappedValue.isEmpty ? 1 : 0.45)
-            }
-            .buttonStyle(.plain)
+    }
+    // all of them in sight, on as many lines as they take
+    if !known.isEmpty {
+      Flow(spacing: 5) {
+        ForEach(known, id: \.self) { k in
+          let on = k.lowercased() == text.wrappedValue.trimmingCharacters(in: .whitespaces).lowercased()
+          Button { text.wrappedValue = on ? "" : k } label: {
+            KindChip(kind: k, outlined: outlined).opacity(on || text.wrappedValue.isEmpty ? 1 : 0.45)
           }
+          .buttonStyle(.plain)
         }
-        .padding(.vertical, 1)
       }
+      .padding(.leading, sz(44) + 8)
+      .padding(.bottom, 3)
     }
   }
 
