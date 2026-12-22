@@ -96,8 +96,9 @@ The ⋯ button at the top right holds the settings:
 
 - **Hide done**, **The day starts at**, **Text size**, **Language**.
 - **Shortcut from anywhere**: ⌥`, ⌥Space, ⌃⇧T, ⌥⇧T, ⌃⌥⌘T, ⌃⌥T or none, for when another app already uses one of them.
-- **Open in a window**: the same list as an ordinary window that stays open. It comes back at the next launch until you close it. While it is open, the shortcut brings it forward and Haru is in the Dock and the ⌘Tab list; with the window closed Haru is in the menu bar only.
+- **Open in a window**: the same list as an ordinary window that stays open. It comes back at the next launch until you close it. While it is open, the shortcut brings it forward.
 - **Keep the window on top**: the window floats above other apps, on every desktop.
+- **Always show in the Dock** (on to begin with): Haru keeps a Dock icon, and a click on it opens the window. Turned off, Haru is in the Dock and the ⌘Tab list only while its window is open, and in the menu bar only otherwise.
 - **Start at login**.
 
 ---

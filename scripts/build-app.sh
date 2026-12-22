@@ -42,7 +42,8 @@ codesign --force --sign - "$APP"
 echo "built $APP"
 if [ "$1" = "--install" ]; then
   mkdir -p "$HOME/Applications"
-  rm -rf "$HOME/Applications/Haru.app"
-  cp -R "$APP" "$HOME/Applications/Haru.app"
+  # in place, so the folder stays the same one and an icon kept in the Dock goes on pointing at it
+  mkdir -p "$HOME/Applications/Haru.app"
+  rsync -a --delete "$APP/" "$HOME/Applications/Haru.app/"
   echo "installed $HOME/Applications/Haru.app"
 fi

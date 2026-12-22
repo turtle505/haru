@@ -45,6 +45,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     model.onChange = { [weak self] in self?.updateTitle() }
     model.openWindow = { [weak self] in self?.showWindow() }
     model.onTopChanged = { [weak self] in self?.applyOnTop() }
+    model.dockChanged = { [weak self] in self?.applyDock() }
+    NSApp.applicationIconImage = appIcon()
+    applyDock()
     updateTitle()
     // the window was open when the app last quit: it is part of the desk, put it back
     if UserDefaults.standard.bool(forKey: Keys.windowOpen) { showWindow(activate: false) }
@@ -110,9 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
     model.refresh()
     UserDefaults.standard.set(true, forKey: Keys.windowOpen)
-    // while the window is open the app is in the Dock and the ⌘Tab list, like any app with a window
-    NSApp.applicationIconImage = appIcon()
-    NSApp.setActivationPolicy(.regular)
+    applyDock(windowOpen: true)
     if activate {
       NSApp.activate(ignoringOtherApps: true)
       window?.makeKeyAndOrderFront(nil)
@@ -132,8 +133,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     // closed by hand: it stays closed at the next launch (quitting the app does not come through here)
     UserDefaults.standard.set(false, forKey: Keys.windowOpen)
     model.closeEditors()
-    // no window left: back to the menu bar only
-    DispatchQueue.main.async { NSApp.setActivationPolicy(.accessory) }
+    DispatchQueue.main.async { [weak self] in self?.applyDock(windowOpen: false) }
+  }
+
+  /**
+   * In the Dock and the ⌘Tab list, or in the menu bar only. "Show in the Dock" keeps it there all the time;
+   * without it the app is there only while its window is open, like any app with a window.
+   */
+  private func applyDock(windowOpen: Bool? = nil) {
+    let open = windowOpen ?? (window?.isVisible ?? false)
+    let want: NSApplication.ActivationPolicy = model.showInDock || open ? .regular : .accessory
+    if NSApp.activationPolicy() != want { NSApp.setActivationPolicy(want) }
   }
 
   /** A click on the Dock icon brings the window back. */
@@ -183,6 +193,8 @@ enum Keys {
   static let windowOpen = "windowOpen"
   static let onTop = "windowOnTop"
   static let textScale = "textScale"
+  /** absent = shown */
+  static let dock = "showInDock"
   /** a `Shortcut.id`, or "" for none */
   static let shortcut = "shortcut"
 }

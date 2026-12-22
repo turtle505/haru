@@ -167,6 +167,7 @@ private struct SettingsMenu: View {
       Divider()
       Button(L("창으로 열기", "Open in a window")) { m.openWindow?() }
       Toggle(L("창을 항상 위에 두기", "Keep the window on top"), isOn: $m.onTop)
+      Toggle(L("Dock에 항상 보이기", "Always show in the Dock"), isOn: $m.showInDock)
       if LoginItem.available {
         Toggle(L("로그인할 때 실행", "Start at login"), isOn: Binding(get: { loginOn }, set: { on in
           do { try LoginItem.set(on) } catch { m.say(error.localizedDescription) }

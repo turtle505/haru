@@ -81,6 +81,14 @@ final class Model: ObservableObject {
       shortcutChanged?()
     }
   }
+  var dockChanged: (() -> Void)?
+  /** the app keeps its Dock icon even with no window open */
+  @Published var showInDock: Bool = UserDefaults.standard.object(forKey: Keys.dock) as? Bool ?? true {
+    didSet {
+      UserDefaults.standard.set(showInDock, forKey: Keys.dock)
+      dockChanged?()
+    }
+  }
   /** the window floats above other windows */
   @Published var onTop: Bool = UserDefaults.standard.bool(forKey: Keys.onTop) {
     didSet {
