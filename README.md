@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/icon.png" alt="Haru's icon: a white checklist on an orange square" width="112"></p>
+<p align="center"><img src="docs/icon.png" alt="Haru's icon: a white check mark on a green square" width="112"></p>
 
 <h1 align="center">Haru (하루)</h1>
 

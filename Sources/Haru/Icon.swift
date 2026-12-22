@@ -1,13 +1,13 @@
 import AppKit
 
-/** The app's icon, drawn here: a white checklist on a warm square. `Haru icon <out.png>` writes it for the bundle. */
+/** The app's icon, drawn here: a white check mark on a green square. `Haru icon <out.png>` writes it for the bundle. */
 func appIcon() -> NSImage {
   NSImage(size: NSSize(width: 512, height: 512), flipped: false) { _ in
     let box = NSRect(x: 50, y: 50, width: 412, height: 412)
     let path = NSBezierPath(roundedRect: box, xRadius: 92, yRadius: 92)
-    NSGradient(starting: NSColor(red: 0.99, green: 0.62, blue: 0.30, alpha: 1), ending: NSColor(red: 0.93, green: 0.34, blue: 0.18, alpha: 1))?.draw(in: path, angle: -90)
+    NSGradient(starting: NSColor(red: 0.36, green: 0.82, blue: 0.62, alpha: 1), ending: NSColor(red: 0.10, green: 0.62, blue: 0.48, alpha: 1))?.draw(in: path, angle: -90)
     let conf = NSImage.SymbolConfiguration(pointSize: 230, weight: .semibold).applying(.init(paletteColors: [.white]))
-    if let sym = NSImage(systemSymbolName: "checklist", accessibilityDescription: nil)?.withSymbolConfiguration(conf) {
+    if let sym = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)?.withSymbolConfiguration(conf) {
       let s = sym.size
       sym.draw(in: NSRect(x: 256 - s.width / 2, y: 256 - s.height / 2, width: s.width, height: s.height))
     }

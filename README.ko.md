@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/icon.png" alt="하루 아이콘: 주황색 네모 위의 흰 체크리스트" width="112"></p>
+<p align="center"><img src="docs/icon.png" alt="하루 아이콘: 초록색 네모 위의 흰 체크 표시" width="112"></p>
 
 <h1 align="center">하루 (Haru)</h1>
 
