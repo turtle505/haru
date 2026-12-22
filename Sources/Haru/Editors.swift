@@ -105,6 +105,10 @@ struct LineEditor: View {
   let save: (String, String?) -> Void
   let cancel: () -> Void
   @FocusState private var focused: Bool
+  /** whether the projects and groups to pick from are in sight: folded until asked for */
+  @State private var picking = LineEditor.picksOpen
+  /** how the list of picks starts out; only the pictures change it */
+  nonisolated(unsafe) static var picksOpen = false
 
   init(text: String = "", placeholder: String, group: String? = nil, known: [String] = [], projects: [String] = [], save: @escaping (String, String?) -> Void, cancel: @escaping () -> Void) {
     _text = State(initialValue: text)
@@ -161,13 +165,28 @@ struct LineEditor: View {
             .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.10)))
             .frame(width: sz(120))
             .onSubmit(submit)
+          if !projects.isEmpty || !known.isEmpty {
+            Button { picking.toggle() } label: {
+              HStack(spacing: 3) {
+                Text(L("고르기", "Pick")).font(fs(.caption))
+                Image(systemName: picking ? "chevron.up" : "chevron.down").font(fs(.caption2))
+              }
+              .foregroundStyle(.secondary)
+              .padding(.horizontal, 7)
+              .padding(.vertical, 4)
+              .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(picking ? 0.18 : 0.10)))
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(L("프로젝트나 최근 쓴 묶음에서 고르기", "Pick a project or a group used lately"))
+          }
           Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)
         .padding(.top, 8)
-        .padding(.bottom, projects.isEmpty && known.isEmpty ? 8 : 0)
-        // every project and group in sight, on as many lines as they take: nothing to scroll or guess at
-        if !projects.isEmpty || !known.isEmpty {
+        .padding(.bottom, picking && !(projects.isEmpty && known.isEmpty) ? 0 : 8)
+        // every project and group, on as many lines as they take, once asked for
+        if picking && (!projects.isEmpty || !known.isEmpty) {
           Flow(spacing: 5) {
             ForEach(projects, id: \.self) { chip($0, icon: "folder") }
             ForEach(known, id: \.self) { chip($0) }
