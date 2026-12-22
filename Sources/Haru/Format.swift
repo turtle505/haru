@@ -36,3 +36,6 @@ func tally(_ items: [TodoItem]) -> (done: Int, total: Int) {
     return (acc.0 + (it.done ? 1 : 0) + kids.done, acc.1 + 1 + kids.total)
   }
 }
+
+/** For a date field: year, month, day in that order in either language (2026. 9. 1. or 2026-09-01), never month first. */
+func dateFieldLocale() -> Locale { Locale(identifier: prefersKorean ? "ko_KR" : "en_SE") }

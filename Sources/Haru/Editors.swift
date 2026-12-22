@@ -113,7 +113,7 @@ struct DayEditor: View {
     HStack(spacing: 6) {
       DatePicker("", selection: $date, in: dateOf(today)..., displayedComponents: .date)
         .labelsHidden()
-        .datePickerStyle(.field)
+        .datePickerStyle(.field).environment(\.locale, dateFieldLocale())
       Spacer()
       SaveCancel(returnSaves: true, save: { save(localDate(date)) }, cancel: cancel)
     }

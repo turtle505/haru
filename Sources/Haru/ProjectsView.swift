@@ -431,7 +431,7 @@ struct ProjectEditor: View {
         tagRow(L("종류", "Kind"), L("예: Method", "e.g. Method"), $d.kind, kinds, outlined: false)
         row(L("시작일", "Start")) {
           if dated {
-            DatePicker("", selection: $date, displayedComponents: .date).labelsHidden().datePickerStyle(.field).fixedSize()
+            DatePicker("", selection: $date, displayedComponents: .date).labelsHidden().datePickerStyle(.field).environment(\.locale, dateFieldLocale()).fixedSize()
             Button { dated = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
               .buttonStyle(.plain)
               .help(L("시작일 지우기", "Take the start day away"))
