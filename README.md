@@ -2,7 +2,7 @@
 
 <h1 align="center">Haru (하루)</h1>
 
-<p align="center"><strong>Today's to-dos in the Mac menu bar.</strong><br>Click the checklist icon, or press ⌃⇧T anywhere, and today's list drops down.</p>
+<p align="center"><strong>Today's to-dos in the Mac menu bar.</strong><br>Click the checklist icon, or press ⌥` anywhere, and today's list drops down.</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6fa3dc" alt="MIT license"></a>
@@ -62,7 +62,7 @@ A checklist icon appears in the menu bar. If it does not, the menu bar is probab
 
 | Action | How |
 |---|---|
-| Open or close the list | Click the menu bar icon, or press ⌃⇧T anywhere (another shortcut can be chosen in the ⋯ menu) |
+| Open or close the list | Click the menu bar icon, or press ⌥` anywhere (Option and the key above Tab; another shortcut can be chosen in the ⋯ menu) |
 | Add a to-do | **＋** at the top (⌘N), or **＋** on a group's heading to add to that group |
 | Finish a to-do | Click its checkbox. Click again to undo |
 | Edit | Double-click the text, or **Edit** in the row's ⋯ menu (also on right-click) |
@@ -77,7 +77,7 @@ A checklist icon appears in the menu bar. If it does not, the menu bar is probab
 The ⋯ button at the top right holds the settings:
 
 - **Hide done**, **The day starts at**, **Text size**, **Language**.
-- **Shortcut from anywhere**: ⌃⇧T, ⌥⇧T, ⌃⌥⌘T, ⌃⌥T or none, for when another app already uses one of them.
+- **Shortcut from anywhere**: ⌥`, ⌥Space, ⌃⇧T, ⌥⇧T, ⌃⌥⌘T, ⌃⌥T or none, for when another app already uses one of them.
 - **Open in a window**: the same list as an ordinary window that stays open. It comes back at the next launch until you close it. While it is open, the shortcut brings it forward and Haru is in the Dock and the ⌘Tab list; with the window closed Haru is in the menu bar only.
 - **Keep the window on top**: the window floats above other apps, on every desktop.
 - **Start at login**.

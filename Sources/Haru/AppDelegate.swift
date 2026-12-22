@@ -65,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
   private func applyShortcut() {
     hotKey = nil // let go of the old one first
     guard let s = Shortcut.named(model.shortcut) else { return }
-    hotKey = HotKey(keyCode: kVK_ANSI_T, modifiers: s.modifiers) { [weak self] in self?.hotKeyPressed() }
+    hotKey = HotKey(keyCode: s.keyCode, modifiers: s.modifiers) { [weak self] in self?.hotKeyPressed() }
     if hotKey == nil { model.say(L("\(s.label)는 다른 앱이 쓰고 있어 등록하지 못했습니다.", "\(s.label) is taken by another app.")) }
   }
 
