@@ -83,9 +83,14 @@ func spanText(_ from: String, _ to: String) -> String {
  * shown large, `detail` the days themselves. nil when it has no dates.
  */
 func dateParts(_ p: Project, today: String) -> (elapsed: String?, detail: String)? {
-  // no start given: nothing is said about dates at all
+  // a closed project always says the day it was closed, and how long it ran when its start is known
+  if let end = p.endDay {
+    let how = p.status == .dropped ? L("중단", "dropped") : L("완료", "completed")
+    guard let start = p.startDay else { return (nil, L("\(end) \(how)", "\(how) \(end)")) }
+    return (end > start ? spanText(start, end) : nil, L("\(start) ~ \(end) \(how)", "\(start) – \(end), \(how)"))
+  }
+  // no start given: nothing is said about dates
   guard let start = p.startDay else { return nil }
-  if let end = p.endDay { return (end > start ? spanText(start, end) : nil, "\(start) ~ \(end)") }
   if start > today { return (L("\(spanText(today, start)) 뒤", "in \(spanText(today, start))"), L("\(start) 시작 예정", "starts \(start)")) }
   if start == today { return (L("오늘 시작", "started today"), start) }
   return (L("\(spanText(start, today))째", spanText(start, today)), L("\(start) 시작", "since \(start)"))
