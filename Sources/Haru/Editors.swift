@@ -224,6 +224,11 @@ struct NotesEditor: View {
   let cancel: () -> Void
   @FocusState private var focused: Bool
 
+  /** What is in the box now, a syllable still being composed included (the binding may not have it yet). */
+  private func typed() -> String {
+    (NSApp.keyWindow?.firstResponder as? NSTextView)?.string ?? text
+  }
+
   var body: some View {
     VStack(alignment: .trailing, spacing: 5) {
       TextEditor(text: $text)
@@ -239,9 +244,19 @@ struct NotesEditor: View {
           }
         }
         .focused($focused)
+        // Return saves, as in a chat box; with Shift, Option or Command it starts a new line
+        .onKeyPress(.return, phases: .down) { press in
+          if press.modifiers.contains(.shift) || press.modifiers.contains(.option) { return .ignored } // the text view's own new line
+          if press.modifiers.contains(.command) {
+            NSApp.sendAction(#selector(NSResponder.insertNewline(_:)), to: nil, from: nil)
+            return .handled
+          }
+          save(typed())
+          return .handled
+        }
       HStack(spacing: 6) {
-        Text(L("⌘↩ 저장", "⌘↩ saves")).font(fs(.caption)).foregroundStyle(.secondary)
-        Button(L("저장", "Save")) { save(text) }.keyboardShortcut(.return, modifiers: .command)
+        Text(L("↩ 저장 · ⇧↩ 줄 바꿈", "↩ saves · ⇧↩ new line")).font(fs(.caption)).foregroundStyle(.secondary)
+        Button(L("저장", "Save")) { save(typed()) }
         Button(L("취소", "Cancel"), action: cancel).keyboardShortcut(.cancelAction)
       }
       .controlSize(.small)
