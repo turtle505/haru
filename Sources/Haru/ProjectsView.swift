@@ -71,15 +71,16 @@ func spanText(_ from: String, _ to: String) -> String {
   return L("\(s.days)일", s.days == 1 ? "1 day" : "\(s.days) days")
 }
 
-/** The line under a project that says when it started and how long ago; nil when it has no dates. */
-func dateLine(_ p: Project, today: String) -> String? {
-  guard let start = p.startDay else { return p.endDay.map { L("\($0) 종료", "Closed \($0)") } }
-  if let end = p.endDay {
-    return end > start ? "\(start) ~ \(end) · \(spanText(start, end))" : "\(start) ~ \(end)"
-  }
-  if start > today { return L("\(start) 시작 예정 · \(spanText(today, start)) 뒤", "Starts \(start) · in \(spanText(today, start))") }
-  if start == today { return L("\(start) · 오늘 시작", "\(start) · started today") }
-  return L("\(start) 시작 · \(spanText(start, today))째", "Started \(start) · \(spanText(start, today)) ago")
+/**
+ * What is said under a project about its dates: `elapsed` is how long it has run (or how long until it starts),
+ * shown large, `detail` the days themselves. nil when it has no dates.
+ */
+func dateParts(_ p: Project, today: String) -> (elapsed: String?, detail: String)? {
+  guard let start = p.startDay else { return p.endDay.map { (nil, L("\($0) 종료", "closed \($0)")) } }
+  if let end = p.endDay { return (end > start ? spanText(start, end) : nil, "\(start) ~ \(end)") }
+  if start > today { return (L("\(spanText(today, start)) 뒤", "in \(spanText(today, start))"), L("\(start) 시작 예정", "starts \(start)")) }
+  if start == today { return (L("오늘 시작", "started today"), start) }
+  return (L("\(spanText(start, today))째", spanText(start, today)), L("\(start) 시작", "since \(start)"))
 }
 
 /** What the project form hands back. */
@@ -217,8 +218,18 @@ private struct ProjectRow: View {
         if !p.summary.isEmpty {
           Text(inline(p.summary)).font(fs(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        if let d = dateLine(p, today: m.real.today) {
-          Text(d).font(fs(.caption).monospacedDigit()).foregroundStyle(.tertiary)
+        if let d = dateParts(p, today: m.real.today) {
+          HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if let e = d.elapsed {
+              // how long it has run is what one looks for: in the status's colour, with a clock
+              Label(e, systemImage: "clock")
+                .labelStyle(.titleAndIcon)
+                .font(fs(.subheadline).weight(.semibold).monospacedDigit())
+                .foregroundStyle(p.status == .planned || p.status == .dropped ? Color.secondary : statusColor(p.status))
+            }
+            Text(d.detail).font(fs(.caption).monospacedDigit()).foregroundStyle(.secondary)
+          }
+          .padding(.top, 1)
         }
       }
       .onTapGesture(count: 2) { m.projectEditing = .edit(p.id) }
