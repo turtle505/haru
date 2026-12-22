@@ -91,6 +91,7 @@ struct ProjectDraft {
   var track = ""
   /** nil = no start day */
   var startDay: String?
+  var status: ProjectStatus = .planned
 }
 
 struct ProjectsView: View {
@@ -158,7 +159,7 @@ private struct ProjectRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       if m.projectEditing == .edit(p.id) {
-        ProjectEditor(ProjectDraft(name: p.name, summary: p.summary, kind: p.kind, track: p.track, startDay: p.startDay), today: m.real.today, kinds: m.projectKinds, tracks: m.projectTracks, save: { m.submitProject(p, $0) }, cancel: { m.projectEditing = nil })
+        ProjectEditor(ProjectDraft(name: p.name, summary: p.summary, kind: p.kind, track: p.track, startDay: p.startDay, status: p.status), isNew: false, today: m.real.today, kinds: m.projectKinds, tracks: m.projectTracks, save: { m.submitProject(p, $0) }, cancel: { m.projectEditing = nil })
       } else {
         line
       }
@@ -304,21 +305,35 @@ private struct ProjectRow: View {
   }
 }
 
-/** A project's name, the line saying what it is, its track and kind (typed, or picked from the ones in use) and the day it started. */
+extension View {
+  /** The grey words in an empty field, drawn here so they are grey whether or not the field has the keyboard. */
+  func hint(_ text: String, show: Bool, font: Font) -> some View {
+    background(alignment: .leading) {
+      if show { Text(text).font(font).foregroundStyle(.tertiary).lineLimit(1).allowsHitTesting(false) }
+    }
+  }
+}
+
+/**
+ * The project form, as a card: the name and the line saying what it is on top, then one labelled row each for the
+ * status, the track, the kind and the start day. Tracks and kinds already in use are offered as tags to click.
+ */
 struct ProjectEditor: View {
   @State var d: ProjectDraft
   @State var dated: Bool
   @State var date: Date
+  let isNew: Bool
   let kinds: [String]
   let tracks: [String]
   let save: (ProjectDraft) -> Void
   let cancel: () -> Void
   @FocusState private var focused: Bool
 
-  init(_ draft: ProjectDraft = ProjectDraft(), today: String, kinds: [String] = [], tracks: [String] = [], save: @escaping (ProjectDraft) -> Void, cancel: @escaping () -> Void) {
+  init(_ draft: ProjectDraft = ProjectDraft(), isNew: Bool = true, today: String, kinds: [String] = [], tracks: [String] = [], save: @escaping (ProjectDraft) -> Void, cancel: @escaping () -> Void) {
     _d = State(initialValue: draft)
     _dated = State(initialValue: draft.startDay != nil)
     _date = State(initialValue: dateOf(draft.startDay ?? today))
+    self.isNew = isNew
     self.kinds = kinds
     self.tracks = tracks
     self.save = save
@@ -331,47 +346,127 @@ struct ProjectEditor: View {
     save(out)
   }
 
-  private func tag(_ placeholder: String, _ text: Binding<String>, _ known: [String], _ help: String) -> some View {
-    HStack(spacing: 4) {
-      TextField(placeholder, text: text)
-        .textFieldStyle(.roundedBorder)
-        .onSubmit(submit)
-      if !known.isEmpty {
-        Menu {
-          ForEach(known, id: \.self) { k in Button(k) { text.wrappedValue = k } }
-        } label: {
-          Image(systemName: "chevron.down")
+  /** One row of the card: a small label on the left, the control beside it. */
+  private func row<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
+    HStack(alignment: .center, spacing: 8) {
+      Text(label).font(fs(.caption)).foregroundStyle(.secondary).frame(width: sz(44), alignment: .leading)
+      content()
+      Spacer(minLength: 0)
+    }
+    .frame(minHeight: sz(24))
+  }
+
+  private func box(_ placeholder: String, _ text: Binding<String>) -> some View {
+    TextField("", text: text)
+      .textFieldStyle(.plain)
+      .font(fs(.callout))
+      .hint(placeholder, show: text.wrappedValue.isEmpty, font: fs(.callout))
+      .padding(.horizontal, 7)
+      .padding(.vertical, 4)
+      .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.10)))
+      .frame(width: sz(120))
+      .onSubmit(submit)
+  }
+
+  /** A tag typed in, with the ones in use beside it: a click on one puts it in (or takes it out again). */
+  private func tagRow(_ label: String, _ placeholder: String, _ text: Binding<String>, _ known: [String], outlined: Bool) -> some View {
+    row(label) {
+      box(placeholder, text)
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 5) {
+          ForEach(known, id: \.self) { k in
+            let on = k.lowercased() == text.wrappedValue.trimmingCharacters(in: .whitespaces).lowercased()
+            Button { text.wrappedValue = on ? "" : k } label: {
+              KindChip(kind: k, kinds: known, outlined: outlined).opacity(on || text.wrappedValue.isEmpty ? 1 : 0.45)
+            }
+            .buttonStyle(.plain)
+          }
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help(help)
+        .padding(.vertical, 1)
       }
     }
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 5) {
-      TextField(L("프로젝트 이름", "Project name"), text: $d.name)
-        .textFieldStyle(.roundedBorder)
-        .focused($focused)
-        .onSubmit(submit)
-      TextField(L("한 줄 설명 (선택)", "What it is, in a line (optional)"), text: $d.summary)
-        .textFieldStyle(.roundedBorder)
-        .onSubmit(submit)
-      HStack(spacing: 8) {
-        tag(L("트랙 (선택)", "Track (optional)"), $d.track, tracks, L("쓰고 있는 트랙", "Tracks in use"))
-        tag(L("종류 (선택)", "Kind (optional)"), $d.kind, kinds, L("쓰고 있는 종류", "Kinds in use"))
+    VStack(alignment: .leading, spacing: 0) {
+      VStack(alignment: .leading, spacing: 3) {
+        TextField("", text: $d.name)
+          .textFieldStyle(.plain)
+          .font(fs(.headline))
+          .hint(L("프로젝트 이름", "Project name"), show: d.name.isEmpty, font: fs(.headline))
+          .focused($focused)
+          .onSubmit(submit)
+        TextField("", text: $d.summary)
+          .textFieldStyle(.plain)
+          .font(fs(.callout))
+          .hint(L("무엇인지 한 줄로 (선택)", "What it is, in a line (optional)"), show: d.summary.isEmpty, font: fs(.callout))
+          .onSubmit(submit)
       }
-      HStack(spacing: 6) {
-        Toggle(L("시작일", "Start day"), isOn: $dated).toggleStyle(.checkbox)
-        if dated {
-          DatePicker("", selection: $date, displayedComponents: .date).labelsHidden().datePickerStyle(.field)
+      .padding(.horizontal, 10)
+      .padding(.vertical, 9)
+      Divider()
+      VStack(alignment: .leading, spacing: 5) {
+        row(L("상태", "Status")) {
+          Menu {
+            ForEach(ProjectStatus.allCases, id: \.self) { s in
+              Button { d.status = s } label: { Label(statusLabel(s), systemImage: statusIcon(s)) }
+            }
+          } label: {
+            HStack(spacing: 4) {
+              Image(systemName: statusIcon(d.status)).foregroundStyle(statusColor(d.status))
+              Text(statusLabel(d.status)).font(fs(.callout))
+              Image(systemName: "chevron.up.chevron.down").font(fs(.caption2)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.10)))
+            .contentShape(Rectangle())
+          }
+          .menuStyle(.button)
+          .buttonStyle(.plain)
+          .menuIndicator(.hidden)
+          .fixedSize()
         }
-        Spacer()
-        SaveCancel(save: submit, cancel: cancel)
+        tagRow(L("트랙", "Track"), L("예: Paper", "e.g. Paper"), $d.track, tracks, outlined: true)
+        tagRow(L("종류", "Kind"), L("예: Method", "e.g. Method"), $d.kind, kinds, outlined: false)
+        row(L("시작일", "Start")) {
+          if dated {
+            DatePicker("", selection: $date, displayedComponents: .date).labelsHidden().datePickerStyle(.field).fixedSize()
+            Button { dated = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
+              .buttonStyle(.plain)
+              .help(L("시작일 지우기", "Take the start day away"))
+          } else {
+            Button { dated = true } label: {
+              Label(L("날짜 정하기", "Set a day"), systemImage: "calendar")
+                .font(fs(.callout))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.10)))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Text(d.status == .planned ? L("시작하면 자동으로 정해집니다", "set by itself when it starts") : L("저장하면 오늘로 정해집니다", "saving sets it to today"))
+              .font(fs(.caption2)).foregroundStyle(.tertiary)
+              .opacity(isNew || d.status != .planned ? 1 : 0)
+          }
+        }
       }
+      .padding(.horizontal, 10)
+      .padding(.vertical, 8)
+      Divider()
+      HStack(spacing: 8) {
+        Text(L("↩ 저장 · esc 취소", "↩ saves · esc cancels")).font(fs(.caption2)).foregroundStyle(.tertiary)
+        Spacer()
+        Button(L("취소", "Cancel"), action: cancel).keyboardShortcut(.cancelAction)
+        Button(isNew ? L("추가", "Add") : L("저장", "Save"), action: submit).buttonStyle(.borderedProminent)
+      }
+      .controlSize(.small)
+      .padding(.horizontal, 10)
+      .padding(.vertical, 7)
     }
+    .background(RoundedRectangle(cornerRadius: 9).fill(Color(nsColor: .controlBackgroundColor)))
+    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.secondary.opacity(0.25), lineWidth: 1))
+    .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
     .onAppear { focused = true }
   }
 }
