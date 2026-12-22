@@ -21,6 +21,8 @@ enum ProjectEditing: Equatable {
   case add
   case edit(Int64)
   case notes(Int64)
+  /** writing how a project is going */
+  case progress(Int64)
 }
 
 final class Model: ObservableObject {
@@ -164,7 +166,7 @@ final class Model: ObservableObject {
       tagColorIndex = try projects.tagColors()
       let pids = Set(projectList.map { $0.id })
       switch projectEditing {
-      case .edit(let id), .notes(let id): if !pids.contains(id) { projectEditing = nil }
+      case .edit(let id), .notes(let id), .progress(let id): if !pids.contains(id) { projectEditing = nil }
       default: break
       }
       if let id = projectConfirmDelete, !pids.contains(id) { projectConfirmDelete = nil }
@@ -212,6 +214,13 @@ final class Model: ObservableObject {
       if d.status != p?.status { foldedStatuses.remove(d.status) }
       projectEditing = nil
     } catch { say(error.localizedDescription) }
+    refresh()
+  }
+
+  func submitProjectProgress(_ p: Project, progress raw: String) {
+    let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    projectEditing = nil
+    if text != p.progress { attempt { try projects.update(p.id, progress: text) } }
     refresh()
   }
 

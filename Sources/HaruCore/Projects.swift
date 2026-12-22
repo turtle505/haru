@@ -22,6 +22,10 @@ public struct Project: Identifiable, Equatable {
   /** one line, shown under the name */
   public var summary: String
   public var notes: String
+  /** how it is going, or what came of it: free text, always in sight under the project; "" is none */
+  public var progress = ""
+  /** the day `progress` was last written (the list's own day); nil with no progress */
+  public var progressDay: String?
   /** what sort of project it is, in the manager's own words ("Method", "Application"); "" is none */
   public var kind = ""
   /** what it is for, in the manager's own words ("Paper", "Grant", "Coursework"); "" is none */
@@ -79,9 +83,11 @@ public final class Projects {
     }
     let all = try db.query("SELECT * FROM projects ORDER BY pos, id").map { r in
       let name = r["name"]?.text ?? ""
+      let progress = r["progress"]?.text ?? ""
       return Project(
         id: r["id"]?.int ?? 0, name: name, status: ProjectStatus(rawValue: r["status"]?.text ?? "") ?? .planned,
-        summary: r["summary"]?.text ?? "", notes: r["notes"]?.text ?? "", kind: r["kind"]?.text ?? "", track: r["track"]?.text ?? "",
+        summary: r["summary"]?.text ?? "", notes: r["notes"]?.text ?? "", progress: progress,
+        progressDay: progress.isEmpty ? nil : r["progressDay"]?.text.flatMap { isDay($0) ? $0 : nil }, kind: r["kind"]?.text ?? "", track: r["track"]?.text ?? "",
         startDay: r["startDay"]?.text.flatMap { isDay($0) ? $0 : nil }, endDay: r["endDay"]?.text.flatMap { isDay($0) ? $0 : nil },
         openTodos: open[key(name)] ?? 0)
     }
@@ -169,9 +175,9 @@ public final class Projects {
    * Changes what is given. `startDay` "" takes the start away. A project whose status changes goes to the end of
    * the ones already in that status; closing it dates the end today, and opening it again takes the end away. The
    * start is only ever what was given. `endDay` sets the end of a project that is (or is being) closed, and is
-   * ignored for an open one.
+   * ignored for an open one. `progress` that differs from what was there is dated today.
    */
-  public func update(_ id: Int64, name: String? = nil, summary: String? = nil, notes: String? = nil, kind: String? = nil, track: String? = nil,
+  public func update(_ id: Int64, name: String? = nil, summary: String? = nil, notes: String? = nil, progress: String? = nil, kind: String? = nil, track: String? = nil,
                      startDay: String? = nil, endDay: String? = nil, status: ProjectStatus? = nil) throws {
     guard let cur = try list().first(where: { $0.id == id }) else { return }
     let newName = try name.map { try checked($0, except: id) } ?? cur.name
@@ -180,6 +186,10 @@ public final class Projects {
     var start = cur.startDay
     if let s = startDay { start = isDay(s) ? s : nil }
     let end = to.closed ? (endDay.flatMap { isDay($0) ? $0 : nil } ?? cur.endDay ?? today()) : nil
+    let prog = progress.map(clean) ?? cur.progress
+    let progDay = prog.isEmpty ? nil : (prog == cur.progress ? cur.progressDay : today())
+    try db.query(
+      "UPDATE projects SET progress = ?, progressDay = ? WHERE id = ?", [.text(prog), day(progDay), .int(id)])
     try db.query(
       "UPDATE projects SET name = ?, summary = ?, notes = ?, kind = ?, track = ?, startDay = ?, endDay = ?, status = ?, pos = ?, updatedAt = ? WHERE id = ?",
       [.text(newName), .text(summary.map(clean) ?? cur.summary), .text(notes.map(clean) ?? cur.notes),

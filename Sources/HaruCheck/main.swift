@@ -528,6 +528,27 @@ it("gives a project only the start it was given, and dates its end when it is cl
   expect(try p.list().first { $0.id == b }?.startDay, nil)
 }
 
+it("keeps how a project is going, dated the day it was written") {
+  let s = try setup()
+  var day = "2026-12-01"
+  let p = Projects(store: s.store, today: { day })
+  let a = try p.add(name: "Model", status: .active)
+  expect(try p.list()[0].progress, "")
+  expect(try p.list()[0].progressDay, nil)
+  try p.update(a, progress: "  baseline trained\nAUROC 0.81 ")
+  expect(try p.list()[0].progress, "baseline trained\nAUROC 0.81")
+  expect(try p.list()[0].progressDay, "2026-12-01")
+  day = "2026-12-05"
+  try p.update(a, summary: "other things change") // the date is of the progress, not of the project
+  try p.update(a, progress: "baseline trained\nAUROC 0.81")
+  expect(try p.list()[0].progressDay, "2026-12-01")
+  try p.update(a, progress: "AUROC 0.86 with the new loss")
+  expect(try p.list()[0].progressDay, "2026-12-05")
+  try p.update(a, progress: " ")
+  expect(try p.list()[0].progress, "")
+  expect(try p.list()[0].progressDay, nil)
+}
+
 it("counts the time between two days in years, months and days") {
   func f(_ a: String, _ b: String) -> String { let s = span(a, b); return "\(s.years) \(s.months) \(s.days)" }
   expect(f("2026-09-01", "2026-09-01"), "0 0 0")

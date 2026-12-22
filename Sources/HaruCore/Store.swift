@@ -77,7 +77,7 @@ public final class Store {
       CREATE TABLE IF NOT EXISTS tag_colors (scope TEXT NOT NULL, name TEXT NOT NULL, color INTEGER NOT NULL, PRIMARY KEY (scope, name));
       CREATE TABLE IF NOT EXISTS projects (
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'planned',
-        summary TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', pos INTEGER NOT NULL DEFAULT 0,
+        summary TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', progress TEXT NOT NULL DEFAULT '', progressDay TEXT, pos INTEGER NOT NULL DEFAULT 0,
         createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT '',
         track TEXT NOT NULL DEFAULT '', startDay TEXT, endDay TEXT);
       """)
@@ -98,6 +98,10 @@ public final class Store {
         ALTER TABLE projects ADD COLUMN endDay TEXT;
         UPDATE projects SET endDay = date(updatedAt / 1000, 'unixepoch', 'localtime') WHERE status IN ('completed', 'dropped');
         """)
+    }
+    // nor a place to say how it is going
+    if !pcols.contains("progress") {
+      try db.exec("ALTER TABLE projects ADD COLUMN progress TEXT NOT NULL DEFAULT ''; ALTER TABLE projects ADD COLUMN progressDay TEXT;")
     }
     // until writing up and being under review were told apart, "review" was the name of writing up
     if (try db.query("PRAGMA user_version").first?["user_version"]?.int ?? 0) < 1 {

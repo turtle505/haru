@@ -218,6 +218,8 @@ struct LineEditor: View {
 
 struct NotesEditor: View {
   @State var text: String
+  /** grey words shown while it is empty */
+  var placeholder = ""
   let save: (String) -> Void
   let cancel: () -> Void
   @FocusState private var focused: Bool
@@ -231,6 +233,11 @@ struct NotesEditor: View {
         .padding(4)
         .background(RoundedRectangle(cornerRadius: 5).fill(Color(nsColor: .textBackgroundColor)))
         .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.secondary.opacity(0.3)))
+        .overlay(alignment: .topLeading) {
+          if text.isEmpty && !placeholder.isEmpty {
+            Text(placeholder).font(fs(.body)).foregroundStyle(.tertiary).padding(.horizontal, 9).padding(.vertical, 4).allowsHitTesting(false)
+          }
+        }
         .focused($focused)
       HStack(spacing: 6) {
         Text(L("⌘↩ 저장", "⌘↩ saves")).font(fs(.caption)).foregroundStyle(.secondary)

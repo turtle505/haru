@@ -179,6 +179,12 @@ private struct ProjectRow: View {
         line
       }
       if m.projectConfirmDelete == p.id { deleteConfirm }
+      if m.projectEditing == .progress(p.id) {
+        NotesEditor(text: p.progress, placeholder: L("지금 어디까지 왔는지, 어떤 결과가 나왔는지", "Where it stands, what came of it"), save: { m.submitProjectProgress(p, progress: $0) }, cancel: { m.projectEditing = nil })
+          .padding(.leading, sz(22))
+      } else if !p.progress.isEmpty && m.projectEditing != .edit(p.id) {
+        progressBox
+      }
       if m.projectEditing == .notes(p.id) {
         NotesEditor(text: p.notes, save: { m.submitProjectNotes(p, notes: $0) }, cancel: { m.projectEditing = nil })
           .padding(.leading, sz(22))
@@ -191,6 +197,30 @@ private struct ProjectRow: View {
           .padding(.leading, sz(22))
       }
     }
+  }
+
+  /** How it is going: always in sight, with the day it was written; a click edits it. */
+  private var progressBox: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      HStack(spacing: 4) {
+        Image(systemName: "chart.line.uptrend.xyaxis").font(fs(.caption2))
+        Text(p.status.closed ? L("결과", "Result") : L("진행 상황", "Progress")).font(fs(.caption2).weight(.semibold))
+        if let d = p.progressDay { Text(d).font(fs(.caption2).monospacedDigit()).foregroundStyle(.tertiary) }
+      }
+      .foregroundStyle(.secondary)
+      Text(inline(p.progress))
+        .font(fs(.callout))
+        .foregroundStyle(p.status.closed ? Color.secondary : Color.primary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(.horizontal, 8)
+    .padding(.vertical, 5)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
+    .padding(.leading, sz(22))
+    .contentShape(Rectangle())
+    .onTapGesture { m.projectEditing = .progress(p.id) }
+    .help(L("눌러서 고치기", "Click to edit"))
   }
 
   private var line: some View {
@@ -277,6 +307,7 @@ private struct ProjectRow: View {
 
   @ViewBuilder private var actions: some View {
     Button(L("수정", "Edit")) { m.projectEditing = .edit(p.id) }
+    Button(p.progress.isEmpty ? L("진행 상황·결과 쓰기", "Write progress or results") : L("진행 상황·결과 고치기", "Edit progress or results")) { m.projectEditing = .progress(p.id) }
     Button(p.notes.isEmpty ? L("메모 쓰기", "Add notes") : L("메모 고치기", "Edit notes")) { m.projectEditing = .notes(p.id) }
     Menu(L("상태", "Status")) { statusChoices }
     if !m.projectKinds.isEmpty {
