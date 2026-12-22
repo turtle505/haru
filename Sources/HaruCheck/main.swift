@@ -551,6 +551,37 @@ it("keeps how a project is going, dated the day it was written") {
   expect(try p.list()[0].progressDay, nil)
 }
 
+it("keeps what was done for a project, the latest first, and offers the kinds in use") {
+  let s = try setup()
+  var day = "2026-11-23"
+  let p = Projects(store: s.store, today: { day })
+  let a = try p.add(name: "Atlas"), b = try p.add(name: "Borealis")
+  func events(_ id: Int64) throws -> [String] { try p.list().first { $0.id == id }!.events.map { "\($0.day) \($0.kind)|\($0.text)" } }
+  // with no day given it is dated the list's own day
+  let first = try p.addEvent(a, kind: "Lab meeting", text: " First results ")
+  try p.addEvent(a, day: "2026-10-02", kind: "Poster", text: "Autumn workshop")
+  day = "2026-11-30"
+  try p.addEvent(a, kind: "lab meeting")
+  try p.addEvent(b, day: "nonsense", text: "Talk at the seminar")
+  expect(try events(a), ["2026-11-30 Lab meeting|", "2026-11-23 Lab meeting|First results", "2026-10-02 Poster|Autumn workshop"])
+  expect(try events(b), ["2026-11-30 |Talk at the seminar"])
+  // the kind used most first
+  expect(try p.eventKinds(), ["Lab meeting", "Poster"])
+  // one with neither a kind nor a text is refused
+  expectThrows { try p.addEvent(a, kind: " ", text: "") }
+  expectThrows { try p.updateEvent(first, kind: "", text: "") }
+  expectThrows { try p.addEvent(999, text: "Nowhere") }
+  try p.updateEvent(first, day: "2026-12-01", text: "Second results")
+  try p.updateEvent(first, day: "nonsense")
+  expect(try events(a).first, "2026-12-01 Lab meeting|Second results")
+  try p.deleteEvent(first)
+  expect(try events(a).count, 2)
+  // they go with their project, and only with it
+  try p.delete(a)
+  expect(try s.store.db.query("SELECT id FROM project_events").count, 1)
+  expect(try events(b).count, 1)
+}
+
 it("counts the time between two days in years, months and days") {
   func f(_ a: String, _ b: String) -> String { let s = span(a, b); return "\(s.years) \(s.months) \(s.days)" }
   expect(f("2026-09-01", "2026-09-01"), "0 0 0")

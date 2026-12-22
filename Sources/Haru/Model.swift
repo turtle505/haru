@@ -23,6 +23,8 @@ enum ProjectEditing: Equatable {
   case notes(Int64)
   /** writing how a project is going */
   case progress(Int64)
+  /** writing down something done for a project: a new one (`event` nil) or one being changed */
+  case event(project: Int64, event: Int64?)
 }
 
 final class Model: ObservableObject {
@@ -37,8 +39,10 @@ final class Model: ObservableObject {
   @Published var projectEditing: ProjectEditing?
   @Published var projectConfirmDelete: Int64?
   @Published var openProjectNotes: Set<Int64> = []
-  /** projects whose progress is shown in full; the others show its first line */
-  @Published var openProjectProgress: Set<Int64> = []
+  /** projects that are opened: their progress and events are in sight; the others show neither */
+  @Published var openProjects: Set<Int64> = []
+  /** the kinds events have been given, the one used most first */
+  @Published var projectEventKinds: [String] = []
   /** statuses whose projects are folded away: the closed ones, until they are opened */
   @Published var foldedStatuses: Set<ProjectStatus> = [.completed, .dropped]
   /** today's list */
@@ -115,6 +119,7 @@ final class Model: ObservableObject {
     projectKinds = try projects.kinds()
     projectTracks = try projects.tracks()
     tagColorIndex = try projects.tagColors()
+    projectEventKinds = try projects.eventKinds()
     real = try todos.load()
     dayStartHour = todos.dayStartHour
     hideDone = UserDefaults.standard.bool(forKey: Keys.hideDone)
@@ -166,9 +171,11 @@ final class Model: ObservableObject {
       projectKinds = try projects.kinds()
       projectTracks = try projects.tracks()
       tagColorIndex = try projects.tagColors()
+      projectEventKinds = try projects.eventKinds()
       let pids = Set(projectList.map { $0.id })
       switch projectEditing {
-      case .edit(let id), .notes(let id), .progress(let id): if !pids.contains(id) { projectEditing = nil }
+      case .edit(let id), .notes(let id), .progress(let id), .event(let id, nil): if !pids.contains(id) { projectEditing = nil }
+      case .event(_, let eid?): if !projectList.contains(where: { $0.events.contains { $0.id == eid } }) { projectEditing = nil }
       default: break
       }
       if let id = projectConfirmDelete, !pids.contains(id) { projectConfirmDelete = nil }
@@ -222,6 +229,7 @@ final class Model: ObservableObject {
   func submitProjectProgress(_ p: Project, progress raw: String) {
     let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     projectEditing = nil
+    openProjects.insert(p.id)
     if text != p.progress { attempt { try projects.update(p.id, progress: text) } }
     refresh()
   }
@@ -231,6 +239,21 @@ final class Model: ObservableObject {
     projectEditing = nil
     if !notes.isEmpty { openProjectNotes.insert(p.id) }
     if notes != p.notes { attempt { try projects.update(p.id, notes: notes) } }
+    refresh()
+  }
+
+  /** Saves a new event of the project (`e` nil) or a changed one. One that says nothing leaves the form open. */
+  func submitEvent(_ p: Project, _ e: ProjectEvent?, day: String, kind: String, text: String) {
+    do {
+      if let e { try projects.updateEvent(e.id, day: day, kind: kind, text: text) } else { try projects.addEvent(p.id, day: day, kind: kind, text: text) }
+      openProjects.insert(p.id)
+      projectEditing = nil
+    } catch { say(error.localizedDescription) }
+    refresh()
+  }
+
+  func deleteEvent(_ e: ProjectEvent) {
+    attempt { try projects.deleteEvent(e.id) }
     refresh()
   }
 

@@ -32,6 +32,7 @@ Haru keeps both in one small native app (SwiftUI, about 1 MB, no dependencies) t
 | 🧭 **Statuses that follow how research goes.** Active → Writing (the work is done and is being written up) → Review (submitted) → Completed, with Waiting (your part is done; someone else's result is awaited), Planned, On Hold and Dropped beside them. | 🏷️ **Track and kind, in your own words.** What the project is for (`Paper`, `Grant`, `Coursework`, `Competition`) and what sort of work it is (`Method`, `Application`). Each tag keeps its own colour. |
 | ⏱️ **How long it has been running.** `3 mo 21 d  since 2026-09-01` under each project; a closed one shows from when to when it ran. | 📈 **Progress and results.** A few lines on where it stands or what came of it, dated the day you wrote them. |
 | 🔗 **Tied to the daily list.** A to-do filed under a project is counted on it (`3 to do`), so a project with nothing moving is easy to spot. | 📝 **A line saying what it is, and notes**, for when you come back to it in three months. |
+| 🎤 **Talks, posters, lab meetings.** What you did for the project and on which day, each with a kind in your own words, the latest first. | |
 
 ### Getting through the day
 
@@ -95,14 +96,15 @@ A checklist icon appears in the menu bar. If it does not, the menu bar is probab
 | Action | How |
 |---|---|
 | Add a project | **＋** at the top (⌘N): a card opens for the name and, if you like, a line saying what it is, the status (Planned unless you pick another), a track, a kind and a start day |
-| Say how it is going | The form's **Progress** row, or **⋯ → Write progress or results**, takes a few lines for where the project stands or what came of it. Its first line shows under the project with the day it was written; a click unfolds the rest and a double click edits it. On a closed project it is headed Result |
+| Say how it is going | The form's **Progress** row, or **⋯ → Write progress or results**, takes a few lines for where the project stands or what came of it. It is inside the project: click the project to open it, and it shows with the day it was written; a double click edits it. On a closed project it is headed Result |
+| Write down a talk, a poster, a lab meeting | **⋯ → Add an activity** opens a card for what was done, its kind in your own words (say `Lab meeting`, `Poster`; the kinds already used are shown to click) and the day, today unless you pick another. They are inside the project too: click the project to open it and they are listed, the latest first, with a **＋** to add another. Double-click one to edit it; right-click to delete it |
 | Change the status | Click the round status mark on the row and pick one: Active, Writing (the work is done and is being written up), Review (sent off and being reviewed), Waiting (your part is done and someone else's result is awaited), Planned, On Hold (put aside by choice), Completed or Dropped. Projects are listed under their status in that order; Completed and Dropped start folded, and a click on any heading folds or unfolds it |
 | Give it a track and a kind | Two tags in your own words, typed in the **Track** and **Kind** fields when adding or editing: the track for what the project is for (say `Paper`, `Grant`, `Coursework`), the kind for what sort of work it is (say `Method`, `Application`). They show beside the name, the track as an outlined box and the kind as a filled tag. Ones already in use are shown beside the field to click, and are also under **Track** and **Kind** in the row's menu |
 | Start day | Under the project is how long it has been running, in the colour of its status, and the day it started (`3 mo 21 d  since 2026-09-01`). The day is whatever you set in the form's **Start** row; a project with none shows no dates until it is closed (the day it is closed becomes its end day, which the form's **End** row can change), and one still to come reads `in 2 mo 8 d  starts …`. A project that is Completed or Dropped shows from when to when it ran |
 | Edit, notes | Double-click the name, or **Edit** and **Edit notes** in the row's ⋯ menu |
 | Change the order | Drag a project to another place among those of the same status |
 | See its to-dos | A project whose name is also a group's shows how many to-dos are still open in that group (`3 to do`). Nothing has to be linked: the same name is enough |
-| Delete | **Delete** in the row's menu. Only the project goes; its to-dos stay |
+| Delete | **Delete** in the row's menu. The project goes, with its activities; its to-dos stay |
 
 ### Settings
 

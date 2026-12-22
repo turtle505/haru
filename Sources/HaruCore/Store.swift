@@ -80,6 +80,10 @@ public final class Store {
         summary TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', progress TEXT NOT NULL DEFAULT '', progressDay TEXT, pos INTEGER NOT NULL DEFAULT 0,
         createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT '',
         track TEXT NOT NULL DEFAULT '', startDay TEXT, endDay TEXT);
+      CREATE TABLE IF NOT EXISTS project_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, projectId INTEGER NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL DEFAULT '',
+        text TEXT NOT NULL DEFAULT '', createdAt INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS project_events_project ON project_events(projectId);
       """)
     // a list from before items could be moved: they were in the order they were added
     let cols = try db.query("PRAGMA table_info(todos)").compactMap { $0["name"]?.text }

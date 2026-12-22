@@ -15,6 +15,18 @@ public enum ProjectStatus: String, CaseIterable {
   public var closed: Bool { self == .completed || self == .dropped }
 }
 
+/** Something done for a project on a day: a talk, a poster, a lab meeting. */
+public struct ProjectEvent: Identifiable, Equatable {
+  public var id: Int64
+  public var projectId: Int64
+  /** the day it happened (YYYY-MM-DD) */
+  public var day: String
+  /** what sort of thing it was, in the manager's own words ("Lab meeting", "Poster"); "" is none */
+  public var kind: String
+  /** what it was: where, on what; "" when the kind says it all */
+  public var text: String
+}
+
 public struct Project: Identifiable, Equatable {
   public var id: Int64
   public var name: String
@@ -36,6 +48,8 @@ public struct Project: Identifiable, Equatable {
   public var endDay: String?
   /** open to-dos in the group of the same name, sub-items included */
   public var openTodos = 0
+  /** what was done for it (talks, posters, lab meetings), the latest first */
+  public var events: [ProjectEvent] = []
 }
 
 public struct ProjectError: Error, LocalizedError {
@@ -81,6 +95,11 @@ public final class Projects {
     for r in try db.query("SELECT grp, count(*) AS n FROM todos WHERE doneAt IS NULL AND grp != '' GROUP BY grp") {
       open[key(r["grp"]?.text ?? ""), default: 0] += Int(r["n"]?.int ?? 0)
     }
+    var events: [Int64: [ProjectEvent]] = [:]
+    for r in try db.query("SELECT * FROM project_events ORDER BY day DESC, id DESC") {
+      let e = ProjectEvent(id: r["id"]?.int ?? 0, projectId: r["projectId"]?.int ?? 0, day: r["day"]?.text ?? "", kind: r["kind"]?.text ?? "", text: r["text"]?.text ?? "")
+      events[e.projectId, default: []].append(e)
+    }
     let all = try db.query("SELECT * FROM projects ORDER BY pos, id").map { r in
       let name = r["name"]?.text ?? ""
       let progress = r["progress"]?.text ?? ""
@@ -89,7 +108,7 @@ public final class Projects {
         summary: r["summary"]?.text ?? "", notes: r["notes"]?.text ?? "", progress: progress,
         progressDay: progress.isEmpty ? nil : r["progressDay"]?.text.flatMap { isDay($0) ? $0 : nil }, kind: r["kind"]?.text ?? "", track: r["track"]?.text ?? "",
         startDay: r["startDay"]?.text.flatMap { isDay($0) ? $0 : nil }, endDay: r["endDay"]?.text.flatMap { isDay($0) ? $0 : nil },
-        openTodos: open[key(name)] ?? 0)
+        openTodos: open[key(name)] ?? 0, events: events[r["id"]?.int ?? 0] ?? [])
     }
     return ProjectStatus.allCases.flatMap { s in all.filter { $0.status == s } }
   }
@@ -200,9 +219,52 @@ public final class Projects {
        moved ? .int(try nextPos()) : (try db.query("SELECT pos FROM projects WHERE id = ?", [.int(id)]).first?["pos"] ?? .int(0)), .int(ms()), .int(id)])
   }
 
-  /** Removes the project only; the to-dos of the group with its name stay. */
+  /** Removes the project and what was done for it; the to-dos of the group with its name stay. */
   public func delete(_ id: Int64) throws {
-    try db.query("DELETE FROM projects WHERE id = ?", [.int(id)])
+    try db.transaction {
+      try db.query("DELETE FROM project_events WHERE projectId = ?", [.int(id)])
+      try db.query("DELETE FROM projects WHERE id = ?", [.int(id)])
+    }
+  }
+
+  // ---- what was done for a project
+
+  /** The kinds events have been given, the one used most first: the form offers them. */
+  public func eventKinds() throws -> [String] {
+    var seen = Set<String>()
+    return try db.query("SELECT kind, count(*) AS n, min(id) AS first FROM project_events WHERE kind != '' GROUP BY lower(kind) ORDER BY n DESC, first")
+      .compactMap { $0["kind"]?.text }.filter { seen.insert(key($0)).inserted }
+  }
+
+  /** One line each, and at least one of the two. */
+  private func eventParts(kind: String, text: String) throws -> (kind: String, text: String) {
+    let k = tagAs(oneLine(kind), among: try eventKinds()), t = oneLine(text)
+    if k.isEmpty && t.isEmpty { throw ProjectError(message: L("무엇을 했는지 적어 주세요.", "Say what was done.")) }
+    return (k, t)
+  }
+
+  /** Writes down something done for a project. `day` left out (or not a day) is today. */
+  @discardableResult
+  public func addEvent(_ projectId: Int64, day: String? = nil, kind: String = "", text: String = "") throws -> Int64 {
+    guard try db.query("SELECT id FROM projects WHERE id = ?", [.int(projectId)]).first != nil else {
+      throw ProjectError(message: L("프로젝트를 찾을 수 없습니다.", "There is no such project."))
+    }
+    let p = try eventParts(kind: kind, text: text)
+    try db.query("INSERT INTO project_events (projectId, day, kind, text, createdAt) VALUES (?, ?, ?, ?, ?)",
+                 [.int(projectId), .text(day.flatMap { isDay($0) ? $0 : nil } ?? today()), .text(p.kind), .text(p.text), .int(ms())])
+    return db.lastInsertId
+  }
+
+  /** Changes what is given of an event; a `day` that is not one is left as it was. */
+  public func updateEvent(_ id: Int64, day: String? = nil, kind: String? = nil, text: String? = nil) throws {
+    guard let r = try db.query("SELECT * FROM project_events WHERE id = ?", [.int(id)]).first else { return }
+    let p = try eventParts(kind: kind ?? r["kind"]?.text ?? "", text: text ?? r["text"]?.text ?? "")
+    try db.query("UPDATE project_events SET day = ?, kind = ?, text = ? WHERE id = ?",
+                 [.text(day.flatMap { isDay($0) ? $0 : nil } ?? r["day"]?.text ?? today()), .text(p.kind), .text(p.text), .int(id)])
+  }
+
+  public func deleteEvent(_ id: Int64) throws {
+    try db.query("DELETE FROM project_events WHERE id = ?", [.int(id)])
   }
 
   /** Puts these projects in this order among themselves (the places they hold now are handed out again). */

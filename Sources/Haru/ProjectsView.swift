@@ -181,12 +181,15 @@ private struct ProjectRow: View {
         line
       }
       if m.projectConfirmDelete == p.id { deleteConfirm }
+      // how it is going and what was done for it are inside: in sight only once the project is opened
+      let open = m.openProjects.contains(p.id) && m.projectEditing != .edit(p.id)
       if m.projectEditing == .progress(p.id) {
         NotesEditor(text: p.progress, placeholder: L("지금 어디까지 왔는지, 어떤 결과가 나왔는지", "Where it stands, what came of it"), save: { m.submitProjectProgress(p, progress: $0) }, cancel: { m.projectEditing = nil })
           .padding(.leading, sz(22))
-      } else if !p.progress.isEmpty && m.projectEditing != .edit(p.id) {
+      } else if open {
         progressBox
       }
+      if open { eventsBox }
       if m.projectEditing == .notes(p.id) {
         NotesEditor(text: p.notes, save: { m.submitProjectNotes(p, notes: $0) }, cancel: { m.projectEditing = nil })
           .padding(.leading, sz(22))
@@ -201,34 +204,73 @@ private struct ProjectRow: View {
     }
   }
 
-  /**
-   * How it is going: one quiet line (its first line, and the day it was written) until it is clicked, then all of
-   * it. A double click edits it.
-   */
-  private var progressBox: some View {
-    let open = m.openProjectProgress.contains(p.id)
-    let first = p.progress.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? ""
-    let more = p.progress.contains("\n")
-    return HStack(alignment: .firstTextBaseline, spacing: 5) {
-      Image(systemName: open ? "chevron.down" : "chevron.right").font(fs(.caption2)).foregroundStyle(.tertiary).frame(width: sz(10))
-      VStack(alignment: .leading, spacing: 2) {
-        if open {
-          Text(inline(p.progress)).font(fs(.callout)).foregroundStyle(p.status.closed ? Color.secondary : Color.primary.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
-          if let d = p.progressDay { Text(L("\(d) 적음", "written \(d)")).font(fs(.caption2).monospacedDigit()).foregroundStyle(.tertiary) }
-        } else {
-          HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(inline(first) + (more ? AttributedString(" …") : AttributedString(""))).font(fs(.callout)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-            if let d = p.progressDay { Text(String(d.dropFirst(5))).font(fs(.caption2).monospacedDigit()).foregroundStyle(.tertiary).fixedSize() }
-          }
-        }
-      }
+  /** The heading of one part of an opened project: a mark and a name, and a button at the far end. */
+  private func partHead(_ title: String, icon: String, detail: String? = nil, button: String, help: String, action: @escaping () -> Void) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 6) {
+      Label(title, systemImage: icon).labelStyle(.titleAndIcon).font(fs(.caption).weight(.medium).monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+      if let detail { Text(detail).font(fs(.caption2).monospacedDigit()).foregroundStyle(.tertiary).fixedSize() }
       Spacer(minLength: 0)
+      Button(action: action) { Image(systemName: button).font(fs(.caption)) }.buttonStyle(.borderless).help(help)
     }
     .padding(.leading, sz(22))
-    .contentShape(Rectangle())
-    .onTapGesture(count: 2) { m.projectEditing = .progress(p.id) }
-    .onTapGesture { if open { m.openProjectProgress.remove(p.id) } else { m.openProjectProgress.insert(p.id) } }
-    .help(open ? L("눌러서 접기 · 더블클릭해서 고치기", "Click to fold · double-click to edit") : L("눌러서 펼치기 · 더블클릭해서 고치기", "Click to see all of it · double-click to edit"))
+    .padding(.top, 2)
+  }
+
+  /** How it is going, all of it, with the day it was written. A double click edits it. */
+  @ViewBuilder private var progressBox: some View {
+    partHead(p.status.closed ? L("결과", "Result") : L("진행 상황", "Progress"), icon: "chart.line.uptrend.xyaxis",
+             detail: p.progressDay.map { L("\($0) 적음", "written \($0)") }, button: "pencil",
+             help: p.progress.isEmpty ? L("진행 상황·결과 쓰기", "Write progress or results") : L("진행 상황·결과 고치기", "Edit progress or results")) { m.projectEditing = .progress(p.id) }
+    if p.progress.isEmpty {
+      Text(L("아직 적은 것이 없습니다.", "Nothing written yet.")).font(fs(.callout)).foregroundStyle(.tertiary).padding(.leading, sz(22) + sz(10) + 5)
+    } else {
+      Text(inline(p.progress))
+        .font(fs(.callout))
+        .foregroundStyle(p.status.closed ? Color.secondary : Color.primary.opacity(0.85))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, sz(22) + sz(10) + 5)
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { m.projectEditing = .progress(p.id) }
+        .help(L("더블클릭해서 고치기", "Double-click to edit"))
+    }
+  }
+
+  private func eventForm(_ e: ProjectEvent?) -> some View {
+    EventEditor(e, today: m.real.today, kinds: m.projectEventKinds, save: { m.submitEvent(p, e, day: $0, kind: $1, text: $2) }, cancel: { m.projectEditing = nil })
+      .padding(.leading, sz(22))
+  }
+
+  private func eventKind(_ kind: String) -> some View {
+    Text(kind).font(fs(.caption2).weight(.medium)).foregroundStyle(.secondary).padding(.horizontal, 5).padding(.vertical, 1)
+      .background(Capsule().fill(Color.secondary.opacity(0.14))).fixedSize()
+  }
+
+  /** What was done for it (talks, posters, lab meetings), the latest first. A double click on one edits it. */
+  @ViewBuilder private var eventsBox: some View {
+    partHead(L("활동 \(p.events.count)", p.events.count == 1 ? "1 activity" : "\(p.events.count) activities"), icon: "person.wave.2",
+             button: "plus", help: L("활동 적기", "Add an activity")) { m.projectEditing = .event(project: p.id, event: nil) }
+    if m.projectEditing == .event(project: p.id, event: nil) { eventForm(nil) }
+    ForEach(p.events) { e in
+      if m.projectEditing == .event(project: p.id, event: e.id) {
+        eventForm(e)
+      } else {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+          Text(e.day).font(fs(.caption2).monospacedDigit()).foregroundStyle(.tertiary).fixedSize()
+          if !e.kind.isEmpty { eventKind(e.kind) }
+          Text(inline(e.text)).font(fs(.callout)).foregroundStyle(p.status.closed ? Color.secondary : Color.primary.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+          Spacer(minLength: 0)
+        }
+        .padding(.leading, sz(22) + sz(10) + 5)
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { m.projectEditing = .event(project: p.id, event: e.id) }
+        .contextMenu {
+          Button(L("수정", "Edit")) { m.projectEditing = .event(project: p.id, event: e.id) }
+          Button(L("삭제", "Delete"), role: .destructive) { m.deleteEvent(e) }
+        }
+        .help(L("더블클릭해서 고치기 · 오른쪽 클릭해서 삭제", "Double-click to edit · right-click to delete"))
+      }
+    }
   }
 
   private var line: some View {
@@ -259,6 +301,7 @@ private struct ProjectRow: View {
               .background(Capsule().fill(Color.secondary.opacity(0.14)))
               .help(L("같은 이름의 묶음에 남아 있는 할 일", "To-dos still open in the group of the same name"))
           }
+          Image(systemName: m.openProjects.contains(p.id) ? "chevron.down" : "chevron.right").font(fs(.caption2)).foregroundStyle(.tertiary)
           if !p.notes.isEmpty {
             Button {
               if m.openProjectNotes.contains(p.id) { m.openProjectNotes.remove(p.id) } else { m.openProjectNotes.insert(p.id) }
@@ -286,8 +329,10 @@ private struct ProjectRow: View {
           .padding(.top, 1)
         }
       }
+      .contentShape(Rectangle())
       .onTapGesture(count: 2) { m.projectEditing = .edit(p.id) }
-      .help(L("더블클릭해서 수정", "Double-click to edit"))
+      .onTapGesture { if m.openProjects.contains(p.id) { m.openProjects.remove(p.id) } else { m.openProjects.insert(p.id) } }
+      .help(L("눌러서 진행 상황과 활동 보기 · 더블클릭해서 수정", "Click for its progress and activities · double-click to edit"))
       Spacer(minLength: 4)
       Menu { actions } label: { Image(systemName: "ellipsis").frame(width: 16, height: 14) }
         .menuStyle(.borderlessButton)
@@ -315,7 +360,14 @@ private struct ProjectRow: View {
 
   @ViewBuilder private var actions: some View {
     Button(L("수정", "Edit")) { m.projectEditing = .edit(p.id) }
-    Button(p.progress.isEmpty ? L("진행 상황·결과 쓰기", "Write progress or results") : L("진행 상황·결과 고치기", "Edit progress or results")) { m.projectEditing = .progress(p.id) }
+    Button(p.progress.isEmpty ? L("진행 상황·결과 쓰기", "Write progress or results") : L("진행 상황·결과 고치기", "Edit progress or results")) {
+      m.openProjects.insert(p.id)
+      m.projectEditing = .progress(p.id)
+    }
+    Button(L("활동 적기 (발표·포스터·랩미팅…)", "Add an activity (talk, poster, lab meeting…)")) {
+      m.openProjects.insert(p.id)
+      m.projectEditing = .event(project: p.id, event: nil)
+    }
     Button(p.notes.isEmpty ? L("메모 쓰기", "Add notes") : L("메모 고치기", "Edit notes")) { m.projectEditing = .notes(p.id) }
     Menu(L("상태", "Status")) { statusChoices }
     if !m.projectKinds.isEmpty {
@@ -346,7 +398,8 @@ private struct ProjectRow: View {
 
   private var deleteConfirm: some View {
     HStack(spacing: 6) {
-      Text(L("프로젝트를 삭제할까요? 할 일은 그대로 남습니다.", "Delete the project? Its to-dos stay."))
+      Text(p.events.isEmpty ? L("프로젝트를 삭제할까요? 할 일은 그대로 남습니다.", "Delete the project? Its to-dos stay.")
+           : L("프로젝트를 삭제할까요? 활동 기록 \(p.events.count)개도 함께 지워지고, 할 일은 그대로 남습니다.", "Delete the project? What was done for it (\(p.events.count)) goes with it; its to-dos stay."))
         .font(fs(.caption))
         .foregroundStyle(.red)
         .fixedSize(horizontal: false, vertical: true)
@@ -532,6 +585,98 @@ struct ProjectEditor: View {
       Divider()
       HStack(spacing: 8) {
         Text(L("↩ 저장 · ⌥↩ 줄 바꿈 · esc 취소", "↩ saves · ⌥↩ new line · esc cancels")).font(fs(.caption2)).foregroundStyle(.tertiary).lineLimit(1)
+        Spacer()
+        Button(L("취소", "Cancel"), action: cancel).keyboardShortcut(.cancelAction)
+        Button(isNew ? L("추가", "Add") : L("저장", "Save"), action: submit).buttonStyle(.borderedProminent)
+      }
+      .controlSize(.small)
+      .padding(.horizontal, 10)
+      .padding(.vertical, 7)
+    }
+    .onAppear { focused = true }
+  }
+}
+
+/**
+ * The form for something done for a project: what it was on top, then its kind (the kinds in use are offered as
+ * tags to click) and the day it happened.
+ */
+struct EventEditor: View {
+  @State var kind: String
+  @State var text: String
+  @State var date: Date
+  let isNew: Bool
+  let kinds: [String]
+  let save: (_ day: String, _ kind: String, _ text: String) -> Void
+  let cancel: () -> Void
+  @FocusState private var focused: Bool
+
+  init(_ e: ProjectEvent? = nil, today: String, kinds: [String] = [], save: @escaping (String, String, String) -> Void, cancel: @escaping () -> Void) {
+    _kind = State(initialValue: e?.kind ?? "")
+    _text = State(initialValue: e?.text ?? "")
+    _date = State(initialValue: dateOf(e?.day ?? today))
+    isNew = e == nil
+    self.kinds = kinds
+    self.save = save
+    self.cancel = cancel
+  }
+
+  private func submit() { save(localDate(date), kind, text) }
+
+  private func label(_ s: String) -> some View {
+    Text(s).font(fs(.caption)).foregroundStyle(.secondary).frame(width: sz(44), alignment: .leading)
+  }
+
+  var body: some View {
+    FormCard {
+      TextField("", text: $text)
+        .textFieldStyle(.plain)
+        .font(fs(.body))
+        .hint(L("무엇을 했는지 (예: 중간 결과 발표)", "What was done (e.g. talk on first results)"), show: text.isEmpty, font: fs(.body))
+        .focused($focused)
+        .onSubmit(submit)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
+      Divider()
+      VStack(alignment: .leading, spacing: 5) {
+        HStack(alignment: .center, spacing: 8) {
+          label(L("종류", "Kind"))
+          TextField("", text: $kind)
+            .textFieldStyle(.plain)
+            .font(fs(.callout))
+            .hint(L("예: 랩미팅", "e.g. Lab meeting"), show: kind.isEmpty, font: fs(.callout))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.10)))
+            .frame(width: sz(120))
+            .onSubmit(submit)
+          Spacer(minLength: 0)
+        }
+        if !kinds.isEmpty {
+          Flow(spacing: 5) {
+            ForEach(kinds, id: \.self) { k in
+              let on = k.lowercased() == kind.trimmingCharacters(in: .whitespaces).lowercased()
+              Button { kind = on ? "" : k } label: {
+                Text(k).font(fs(.caption2).weight(.medium)).foregroundStyle(on ? Color.accentColor : Color.secondary).padding(.horizontal, 5).padding(.vertical, 1)
+                  .background(Capsule().fill((on ? Color.accentColor : Color.secondary).opacity(0.16)))
+              }
+              .buttonStyle(.plain)
+            }
+          }
+          .padding(.leading, sz(44) + 8)
+          .padding(.bottom, 3)
+        }
+        HStack(alignment: .center, spacing: 8) {
+          label(L("날짜", "Day"))
+          DatePicker("", selection: $date, displayedComponents: .date).labelsHidden().datePickerStyle(.field).environment(\.locale, dateFieldLocale()).fixedSize()
+          Spacer(minLength: 0)
+        }
+      }
+      .padding(.horizontal, 10)
+      .padding(.vertical, 8)
+      Divider()
+      HStack(spacing: 8) {
+        Text(L("↩ 저장 · esc 취소", "↩ saves · esc cancels")).font(fs(.caption2)).foregroundStyle(.tertiary).lineLimit(1)
         Spacer()
         Button(L("취소", "Cancel"), action: cancel).keyboardShortcut(.cancelAction)
         Button(isNew ? L("추가", "Add") : L("저장", "Save"), action: submit).buttonStyle(.borderedProminent)
