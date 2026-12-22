@@ -4,9 +4,12 @@ import ServiceManagement
 import SwiftUI
 import HaruCore
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   private var statusItem: NSStatusItem!
-  private let popover = NSPopover()
+  private var panel: MenuPanel!
+  private var panelHost: NSHostingView<PopoverPanel>!
+  /** when the panel last closed because the keyboard went elsewhere (a click on the icon does that too) */
+  private var panelLostKey = Date.distantPast
   private var model: Model!
   private var window: NSWindow?
   private var timer: Timer?
@@ -33,14 +36,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
       b.image = NSImage(systemSymbolName: "checklist", accessibilityDescription: L("하루", "Haru"))
       b.imagePosition = .imageLeading
       b.target = self
-      b.action = #selector(togglePopover)
+      b.action = #selector(togglePanel)
     }
-    popover.behavior = .transient
-    popover.animates = false
-    popover.delegate = self
-    let host = NSHostingController(rootView: PopoverPanel(m: model))
-    host.sizingOptions = [.preferredContentSize]
-    popover.contentViewController = host
+    panelHost = NSHostingView(rootView: PopoverPanel(m: model))
+    panel = MenuPanel(content: panelHost)
+    panel.onClose = { [weak self] in self?.closePanel() }
+    // a click anywhere else, or another app coming forward, puts it away
+    NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
+      guard let self, self.panel.isVisible else { return }
+      self.panelLostKey = Date()
+      self.closePanel()
+    }
+    // `Haru toggle` from a terminal or a script does what the shortcut does
+    DistributedNotificationCenter.default().addObserver(forName: toggleNote, object: nil, queue: .main) { [weak self] _ in self?.togglePanel() }
+    model.sizeChanged = { [weak self] in DispatchQueue.main.async { self?.placePanel() } }
 
     model.onChange = { [weak self] in self?.updateTitle() }
     model.openWindow = { [weak self] in self?.showWindow() }
@@ -72,35 +81,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     if hotKey == nil { model.say(L("\(s.label)는 다른 앱이 쓰고 있어 등록하지 못했습니다.", "\(s.label) is taken by another app.")) }
   }
 
-  /** The shortcut: with the window open it brings the window forward, otherwise it opens and closes the menu bar panel. */
-  private func hotKeyPressed() {
-    if let w = window, w.isVisible, !popover.isShown {
-      if w.isKeyWindow && NSApp.isActive { return }
-      model.refresh()
-      NSApp.activate(ignoringOtherApps: true)
-      return w.makeKeyAndOrderFront(nil)
-    }
-    togglePopover()
-  }
+  /** The shortcut opens and closes the menu bar panel, whether or not the window is open. */
+  private func hotKeyPressed() { togglePanel() }
 
-  @objc func togglePopover() {
-    if popover.isShown { return popover.performClose(nil) }
-    guard let b = statusItem.button else { return }
+  @objc func togglePanel() {
+    if panel.isVisible { return closePanel() }
+    // the click on the icon that took the keyboard away has just closed it: that click was meant to close
+    if Date().timeIntervalSince(panelLostKey) < 0.25 { return }
     // the menu bar panel always opens on today's list
     model.tab = .today
     model.refresh()
-    NSApp.activate(ignoringOtherApps: true)
-    popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
-    popover.contentViewController?.view.window?.makeKey()
+    placePanel()
+    // key without activating the app: none of its other windows comes forward
+    panel.makeKeyAndOrderFront(nil)
   }
 
-  func popoverDidClose(_ notification: Notification) {
+  private func placePanel() {
+    guard let anchor = statusItem.button?.window else { return }
+    panelHost.layoutSubtreeIfNeeded()
+    panel.place(under: anchor.frame, size: panelHost.fittingSize, on: anchor.screen)
+  }
+
+  private func closePanel() {
+    if !panel.isVisible { return }
+    panel.orderOut(nil)
     model.closeEditors()
   }
 
   /** The same list in an ordinary window that stays open. */
   private func showWindow(activate: Bool = true) {
-    popover.performClose(nil)
+    closePanel()
     if window == nil {
       let w = NSWindow(contentViewController: NSHostingController(rootView: PanelView(m: model).frame(minWidth: 380, minHeight: 420)))
       w.title = L("하루", "Haru")
@@ -183,6 +193,9 @@ func applyLanguage() {
   default: prefersKorean = systemPrefersKorean()
   }
 }
+
+/** what `Haru toggle` sends to the running app */
+let toggleNote = Notification.Name("app.haru.todo.toggle")
 
 enum Keys {
   static let dayStart = "dayStartHour"

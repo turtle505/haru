@@ -69,10 +69,13 @@ final class Model: ObservableObject {
     didSet {
       Haru.textScale = CGFloat(textScale)
       UserDefaults.standard.set(textScale, forKey: Keys.textScale)
+      sizeChanged?()
     }
   }
 
   var onChange: (() -> Void)?
+  /** the panel's size follows the text size */
+  var sizeChanged: (() -> Void)?
   var openWindow: (() -> Void)?
   var onTopChanged: (() -> Void)?
   var shortcutChanged: (() -> Void)?

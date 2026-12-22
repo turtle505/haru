@@ -19,6 +19,11 @@ if args.first == "icon", args.count >= 2 {
   }
   exit(0)
 }
+// `Haru toggle`: opens or closes the menu bar panel of the Haru that is running
+if args.first == "toggle" {
+  DistributedNotificationCenter.default().postNotificationName(toggleNote, object: nil, userInfo: nil, deliverImmediately: true)
+  exit(0)
+}
 if args.first == "path" {
   print((try? databasePath()) ?? "")
   exit(0)
