@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Haru (하루): a menu bar to-do list for macOS.
+Haru (하루): a menu bar app for macOS that keeps a researcher's projects and today's to-dos.
 
 ## Commands
 

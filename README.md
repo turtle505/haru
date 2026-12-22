@@ -2,7 +2,7 @@
 
 <h1 align="center">Haru (하루)</h1>
 
-<p align="center"><strong>Today's to-dos in the Mac menu bar.</strong><br>Click the checklist icon, or press ⌥` anywhere, and today's list drops down.</p>
+<p align="center"><strong>Research projects and today's to-dos, in the Mac menu bar.</strong><br>For researchers and graduate students who run several projects at once: where each one stands, and what to do about it today. Press ⌥` anywhere and it drops down.</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6fa3dc" alt="MIT license"></a>
@@ -14,27 +14,37 @@
 <p align="center"><strong>English</strong> · <a href="README.ko.md">한국어</a> &nbsp;|&nbsp; <a href="#why">Why</a> · <a href="#installation">Installation</a> · <a href="#controls">Controls</a> · <a href="#your-data">Your data</a> · <a href="#for-developers">For developers</a></p>
 
 <p align="center">
-  <img src="docs/panel.png" alt="The panel in light mode: a calendar, then to-dos in groups, one marked as a must" width="360">
-  &nbsp;
   <img src="docs/projects-dark.png" alt="The projects tab in dark mode: projects under Active, Writing, Review, Waiting, Planned, On Hold, Completed and Dropped" width="360">
+  &nbsp;
+  <img src="docs/panel.png" alt="Today's list in light mode: a calendar, then to-dos in groups, one marked as a must" width="360">
 </p>
 
 ## Why
 
-A to-do list gets looked at many times a day, so it should be one key press away, not a browser tab or a big app to switch to. Haru is a small native app (SwiftUI, about 1 MB, no dependencies) that sits in the menu bar. The number beside the icon is how many items are still open.
+Research is rarely one project. There is a paper being written, another under review, an analysis waiting on someone's experiment, a grant, a course, and next year's idea. Two questions come up many times a day: **where does each project stand**, and **what do I do today**. General to-do apps answer only the second, and project tools are built for teams and tickets, not for one person's papers.
 
-| The list | Around it |
+Haru keeps both in one small native app (SwiftUI, about 1 MB, no dependencies) that sits in the menu bar, one key press away. The number beside the icon is how many of today's items are still open.
+
+### Keeping track of projects
+
+| | |
+|---|---|
+| 🧭 **Statuses that follow how research goes.** Active → Writing (the work is done and is being written up) → Review (submitted) → Completed, with Waiting (your part is done; someone else's result is awaited), Planned, On Hold and Dropped beside them. | 🏷️ **Track and kind, in your own words.** What the project is for (`Paper`, `Grant`, `Coursework`, `Competition`) and what sort of work it is (`Method`, `Application`). Each tag keeps its own colour. |
+| ⏱️ **How long it has been running.** `3 mo 21 d  since 2026-09-01` under each project; a closed one shows from when to when it ran. | 📈 **Progress and results.** A few lines on where it stands or what came of it, dated the day you wrote them. |
+| 🔗 **Tied to the daily list.** A to-do filed under a project is counted on it (`3 to do`), so a project with nothing moving is easy to spot. | 📝 **A line saying what it is, and notes**, for when you come back to it in three months. |
+
+### Getting through the day
+
+| | |
 |---|---|
 | ↻ **Nothing is carried over by hand.** An item stays on today's list until it is done or deleted. `↻3` says it has been there three days; from the third day it turns red. | 📅 **Calendar.** Pick any day: an earlier one shows what was on the list then, a later one what is planned. Under each day is how many items were finished (✓) or are planned. |
-| 🗂️ **Groups, sub-items, notes.** A to-do can sit in a named group, have one level of sub-items, and carry free-text notes. | 🕘 **History.** Everything finished, by day. Reopen puts an item back on today's list. |
+| 🗂️ **Groups, sub-items, notes.** A to-do can sit in a group (a project, or any name), have one level of sub-items, and carry free-text notes. | 🕘 **History.** Everything finished, by day: handy when writing a weekly report. Reopen puts an item back on today's list. |
 | ❗ **Musts.** Mark a to-do as one that has to get done and its row is drawn in colour. | 🌙 **The day starts at 4 a.m.** (changeable). What you finish at 2 a.m. counts for the evening before, and the list does not roll over at midnight. |
 | ✋ **Your own order.** Drag a to-do or a group to where you want it. | 🪟 **Menu bar or window.** The same list can stay open as an ordinary window, on top of other apps if you like. |
 
-There is also a **Projects** tab for the bigger picture: which projects are planned, under way, on hold or closed, each with a line saying what it is.
+Everything stays in one file on your Mac; the app does not use the network. Korean or English, following the system or chosen in the menu.
 
-Korean or English, following the system or chosen in the menu.
-
-> **Project status:** Built for my own daily use and still changing.
+> **Project status:** Built for my own daily use as a graduate student and still changing.
 
 ---
 
