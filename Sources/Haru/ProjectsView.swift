@@ -5,7 +5,9 @@ import HaruCore
 func statusLabel(_ s: ProjectStatus) -> String {
   switch s {
   case .active: return L("진행 중", "Active")
-  case .review: return L("논문 작업 중", "Writing")
+  case .writing: return L("논문 작업 중", "Writing")
+  case .review: return L("심사 중", "Review")
+  case .waiting: return L("대기 중", "Waiting")
   case .planned: return L("예정", "Planned")
   case .hold: return L("보류", "On Hold")
   case .completed: return L("완료", "Completed")
@@ -16,7 +18,9 @@ func statusLabel(_ s: ProjectStatus) -> String {
 func statusIcon(_ s: ProjectStatus) -> String {
   switch s {
   case .active: return "play.circle.fill"
-  case .review: return "pencil.circle.fill"
+  case .writing: return "pencil.circle.fill"
+  case .review: return "eye.circle.fill"
+  case .waiting: return "hourglass.circle.fill"
   case .planned: return "circle.dashed"
   case .hold: return "pause.circle.fill"
   case .completed: return "checkmark.circle.fill"
@@ -27,7 +31,9 @@ func statusIcon(_ s: ProjectStatus) -> String {
 func statusColor(_ s: ProjectStatus) -> Color {
   switch s {
   case .active: return Color(red: 0.20, green: 0.66, blue: 0.36)
-  case .review: return Color(red: 0.56, green: 0.42, blue: 0.86)
+  case .writing: return Color(red: 0.56, green: 0.42, blue: 0.86)
+  case .review: return Color(red: 0.16, green: 0.60, blue: 0.66)
+  case .waiting: return Color(red: 0.44, green: 0.53, blue: 0.64)
   case .planned: return .secondary
   case .hold: return Color(red: 0.92, green: 0.60, blue: 0.16)
   case .completed: return .accentColor

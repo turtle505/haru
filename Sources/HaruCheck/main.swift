@@ -398,6 +398,10 @@ it("keeps projects by status, under way first and closed last, a new one planned
   try p.add(name: "Abandoned", status: .dropped)
   try p.add(name: "Submitted", status: .review)
   expect(try p.list().map { "\($0.name)|\($0.status.rawValue)|\($0.summary)" }, ["Submitted|review|", "Thesis|planned|Chapter drafts", "Course project|planned|", "Side idea|hold|", "Old paper|completed|", "Abandoned|dropped|"])
+  // the whole order: worked on, written up, under review, waiting for someone, planned, put aside, closed
+  let q = Projects(store: try Store(path: ":memory:"))
+  for st in ProjectStatus.allCases.reversed() { try q.add(name: st.rawValue, status: st) }
+  expect(try q.list().map { $0.name }, ["active", "writing", "review", "waiting", "planned", "hold", "completed", "dropped"])
   try p.update(b, status: .active)
   expect(try p.list().prefix(3).map { $0.name }, ["Course project", "Submitted", "Thesis"])
   // a status change puts it last among those already there
@@ -528,6 +532,24 @@ it("shows on a project how many to-dos are open in the group of the same name, a
   try p.delete(id)
   expect(try p.list().map { $0.name }, ["Unrelated"])
   expect(try s.store.count(), 5)
+}
+
+it("reads the old name of writing up as writing, once") {
+  let dir = FileManager.default.temporaryDirectory.appendingPathComponent("haru-check-\(UUID().uuidString)")
+  try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: dir) }
+  let file = dir.appendingPathComponent("old.db").path
+  do {
+    let old = try Store(path: file)
+    try Projects(store: old).add(name: "Draft", status: .review)
+    try old.db.exec("PRAGMA user_version = 0")
+  }
+  let p = Projects(store: try Store(path: file))
+  expect(try p.list().map { "\($0.name) \($0.status.rawValue)" }, ["Draft writing"])
+  // from now on review is its own status and stays what it is
+  try p.add(name: "Sent", status: .review)
+  let again = Projects(store: try Store(path: file))
+  expect(try again.list().map { "\($0.name) \($0.status.rawValue)" }, ["Draft writing", "Sent review"])
 }
 
 it("opens a list made before there were projects, or before they had kinds") {

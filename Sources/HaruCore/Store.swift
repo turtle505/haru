@@ -99,6 +99,10 @@ public final class Store {
         UPDATE projects SET endDay = date(updatedAt / 1000, 'unixepoch', 'localtime') WHERE status IN ('completed', 'dropped');
         """)
     }
+    // until writing up and being under review were told apart, "review" was the name of writing up
+    if (try db.query("PRAGMA user_version").first?["user_version"]?.int ?? 0) < 1 {
+      try db.exec("UPDATE projects SET status = 'writing' WHERE status = 'review'; PRAGMA user_version = 1;")
+    }
     if !cols.contains("must") { try db.exec("ALTER TABLE todos ADD COLUMN must INTEGER NOT NULL DEFAULT 0") }
   }
 

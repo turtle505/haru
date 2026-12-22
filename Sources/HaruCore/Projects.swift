@@ -5,10 +5,11 @@ import Foundation
 
 public enum ProjectStatus: String, CaseIterable {
   /**
-   * The order they are shown in: what is being worked on, what waits, what is closed. `review` is a project whose
-   * work is done and which is now being written up (shown as "Writing").
+   * The order they are shown in, which is also the way a project usually goes: being worked on, being written
+   * up, sent off and under review; then the ones that wait (`waiting`: my part is done and someone else's result
+   * is awaited; `planned`; `hold`: put aside by choice) and the closed ones.
    */
-  case active, review, planned, hold, completed, dropped
+  case active, writing, review, waiting, planned, hold, completed, dropped
 
   /** closed for good: finished or given up */
   public var closed: Bool { self == .completed || self == .dropped }
