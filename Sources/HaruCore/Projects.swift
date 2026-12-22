@@ -151,34 +151,35 @@ public final class Projects {
 
   /**
    * A new project starts as planned, last among them. `startDay` is the day it started or will; left out, it has
-   * none (a start is never made up).
+   * none (a start is never made up). One added already closed ended on `endDay`, or today.
    */
   @discardableResult
-  public func add(name: String, summary: String = "", kind: String = "", track: String = "", startDay: String? = nil, status: ProjectStatus = .planned) throws -> Int64 {
+  public func add(name: String, summary: String = "", kind: String = "", track: String = "", startDay: String? = nil, endDay: String? = nil, status: ProjectStatus = .planned) throws -> Int64 {
     let name = try checked(name)
     let t = ms()
     let start = startDay.flatMap { isDay($0) ? $0 : nil }
     try db.query(
       "INSERT INTO projects (name, status, summary, kind, track, startDay, endDay, notes, pos, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?)",
       [.text(name), .text(status.rawValue), .text(clean(summary)), .text(tagAs(kind, among: try kinds())), .text(tagAs(track, among: try tracks())),
-       day(start), day(status.closed ? today() : nil), .int(try nextPos()), .int(t), .int(t)])
+       day(start), day(status.closed ? (endDay.flatMap { isDay($0) ? $0 : nil } ?? today()) : nil), .int(try nextPos()), .int(t), .int(t)])
     return db.lastInsertId
   }
 
   /**
    * Changes what is given. `startDay` "" takes the start away. A project whose status changes goes to the end of
    * the ones already in that status; closing it dates the end today, and opening it again takes the end away. The
-   * start is only ever what was given.
+   * start is only ever what was given. `endDay` sets the end of a project that is (or is being) closed, and is
+   * ignored for an open one.
    */
   public func update(_ id: Int64, name: String? = nil, summary: String? = nil, notes: String? = nil, kind: String? = nil, track: String? = nil,
-                     startDay: String? = nil, status: ProjectStatus? = nil) throws {
+                     startDay: String? = nil, endDay: String? = nil, status: ProjectStatus? = nil) throws {
     guard let cur = try list().first(where: { $0.id == id }) else { return }
     let newName = try name.map { try checked($0, except: id) } ?? cur.name
     let to = status ?? cur.status
     let moved = to != cur.status
     var start = cur.startDay
     if let s = startDay { start = isDay(s) ? s : nil }
-    let end = to.closed ? (cur.endDay ?? today()) : nil
+    let end = to.closed ? (endDay.flatMap { isDay($0) ? $0 : nil } ?? cur.endDay ?? today()) : nil
     try db.query(
       "UPDATE projects SET name = ?, summary = ?, notes = ?, kind = ?, track = ?, startDay = ?, endDay = ?, status = ?, pos = ?, updatedAt = ? WHERE id = ?",
       [.text(newName), .text(summary.map(clean) ?? cur.summary), .text(notes.map(clean) ?? cur.notes),

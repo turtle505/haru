@@ -510,6 +510,18 @@ it("gives a project only the start it was given, and dates its end when it is cl
   expect(try p.list().first { $0.id == c }?.endDay, "2026-12-20")
   try p.update(c, status: .active) // opened again: no end, the start as it was
   expect(try p.list().first { $0.id == c }.map { "\($0.startDay ?? "-") \($0.endDay ?? "-")" }, "2026-09-01 -")
+  // the end can be set by hand, but only on a closed project
+  try p.update(a, endDay: "2026-12-10")
+  expect(try p.list().first { $0.id == a }?.endDay, "2026-12-10")
+  try p.update(a, endDay: "nonsense")
+  expect(try p.list().first { $0.id == a }?.endDay, "2026-12-10")
+  try p.update(c, endDay: "2026-12-24")
+  expect(try p.list().first { $0.id == c }?.endDay, nil)
+  try p.update(c, endDay: "2026-12-24", status: .completed)
+  expect(try p.list().first { $0.id == c }?.endDay, "2026-12-24")
+  try p.update(c, status: .active)
+  let late = try p.add(name: "Long done", endDay: "2026-01-31", status: .completed)
+  expect(try p.list().first { $0.id == late }?.endDay, "2026-01-31")
   try p.update(b, startDay: "2026-08-15")
   expect(try p.list().first { $0.id == b }?.startDay, "2026-08-15")
   try p.update(b, startDay: "")

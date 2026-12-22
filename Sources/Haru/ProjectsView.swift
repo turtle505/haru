@@ -104,6 +104,8 @@ struct ProjectDraft {
   var track = ""
   /** nil = no start day */
   var startDay: String?
+  /** the day it was closed; only read for a closed project, nil = as it is, or today */
+  var endDay: String?
   var status: ProjectStatus = .planned
 }
 
@@ -172,7 +174,7 @@ private struct ProjectRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       if m.projectEditing == .edit(p.id) {
-        ProjectEditor(ProjectDraft(name: p.name, summary: p.summary, kind: p.kind, track: p.track, startDay: p.startDay, status: p.status), isNew: false, today: m.real.today, kinds: m.projectKinds, tracks: m.projectTracks, save: { m.submitProject(p, $0) }, cancel: { m.projectEditing = nil })
+        ProjectEditor(ProjectDraft(name: p.name, summary: p.summary, kind: p.kind, track: p.track, startDay: p.startDay, endDay: p.endDay, status: p.status), isNew: false, today: m.real.today, kinds: m.projectKinds, tracks: m.projectTracks, save: { m.submitProject(p, $0) }, cancel: { m.projectEditing = nil })
       } else {
         line
       }
@@ -329,12 +331,13 @@ extension View {
 
 /**
  * The project form, as a card: the name and the line saying what it is on top, then one labelled row each for the
- * status, the track, the kind and the start day. Tracks and kinds already in use are offered as tags to click.
+ * status, the track, the kind, the start day and, for a closed project, the end day. Tracks and kinds already in use are offered as tags to click.
  */
 struct ProjectEditor: View {
   @State var d: ProjectDraft
   @State var dated: Bool
   @State var date: Date
+  @State var endDate: Date
   let isNew: Bool
   let kinds: [String]
   let tracks: [String]
@@ -346,6 +349,7 @@ struct ProjectEditor: View {
     _d = State(initialValue: draft)
     _dated = State(initialValue: draft.startDay != nil)
     _date = State(initialValue: dateOf(draft.startDay ?? today))
+    _endDate = State(initialValue: dateOf(draft.endDay ?? today))
     self.isNew = isNew
     self.kinds = kinds
     self.tracks = tracks
@@ -356,6 +360,7 @@ struct ProjectEditor: View {
   private func submit() {
     var out = d
     out.startDay = dated ? localDate(date) : nil
+    out.endDay = d.status.closed ? localDate(endDate) : nil
     save(out)
   }
 
@@ -460,6 +465,12 @@ struct ProjectEditor: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+          }
+        }
+        // the day it ended, only for a project that is closed
+        if d.status.closed {
+          row(L("종료일", "End")) {
+            DatePicker("", selection: $endDate, displayedComponents: .date).labelsHidden().datePickerStyle(.field).environment(\.locale, dateFieldLocale()).fixedSize()
           }
         }
       }

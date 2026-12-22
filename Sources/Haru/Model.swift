@@ -200,14 +200,14 @@ final class Model: ObservableObject {
   func submitProject(_ p: Project?, _ d: ProjectDraft) {
     do {
       if let p {
-        try projects.update(p.id, name: d.name, summary: d.summary, kind: d.kind, track: d.track, startDay: d.startDay ?? "", status: d.status)
+        try projects.update(p.id, name: d.name, summary: d.summary, kind: d.kind, track: d.track, startDay: d.startDay ?? "", endDay: d.endDay, status: d.status)
         // the group of its to-dos goes by the project's name: it follows a new name
         let name = d.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if name != p.name {
           for g in try todos.store.todoGroups(limit: 1000) where g.lowercased() == p.name.lowercased() { try todos.renameGroup(g, to: name) }
         }
       } else {
-        try projects.add(name: d.name, summary: d.summary, kind: d.kind, track: d.track, startDay: d.startDay, status: d.status)
+        try projects.add(name: d.name, summary: d.summary, kind: d.kind, track: d.track, startDay: d.startDay, endDay: d.endDay, status: d.status)
       }
       if d.status != p?.status { foldedStatuses.remove(d.status) }
       projectEditing = nil
