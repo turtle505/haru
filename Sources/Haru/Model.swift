@@ -108,6 +108,7 @@ final class Model: ObservableObject {
     projectList = try projects.list()
     projectKinds = try projects.kinds()
     projectTracks = try projects.tracks()
+    tagColorIndex = try projects.tagColors()
     real = try todos.load()
     dayStartHour = todos.dayStartHour
     hideDone = UserDefaults.standard.bool(forKey: Keys.hideDone)
@@ -157,6 +158,7 @@ final class Model: ObservableObject {
       projectList = try projects.list()
       projectKinds = try projects.kinds()
       projectTracks = try projects.tracks()
+      tagColorIndex = try projects.tagColors()
       let pids = Set(projectList.map { $0.id })
       switch projectEditing {
       case .edit(let id), .notes(let id): if !pids.contains(id) { projectEditing = nil }

@@ -95,6 +95,35 @@ public final class Projects {
   /** The tracks in use, likewise. */
   public func tracks() throws -> [String] { try inUse("track") }
 
+  /** how many colours a tag can have; the app's palette has as many */
+  public static let tagColorCount = 6
+
+  /**
+   * The colour of every kind and track ever used, as a number below `tagColorCount`, under "kind:<name>" and
+   * "track:<name>" in lower case. A tag gets its colour the first time it is seen and keeps it for good, whatever
+   * else comes and goes; a new one takes the colour the fewest tags of its sort have, the first of those.
+   */
+  public func tagColors() throws -> [String: Int] {
+    var out: [String: Int] = [:]
+    var used: [String: [Int]] = [:]
+    for r in try db.query("SELECT scope, name, color FROM tag_colors ORDER BY rowid") {
+      guard let scope = r["scope"]?.text, let name = r["name"]?.text else { continue }
+      let c = Int(r["color"]?.int ?? 0)
+      out["\(scope):\(name)"] = c
+      used[scope, default: []].append(c)
+    }
+    for (scope, names) in [("kind", try kinds()), ("track", try tracks())] {
+      for n in names.map(key) where out["\(scope):\(n)"] == nil {
+        let taken = used[scope] ?? []
+        let c = (0..<Projects.tagColorCount).min { a, b in taken.filter { $0 == a }.count < taken.filter { $0 == b }.count } ?? 0
+        try db.query("INSERT OR REPLACE INTO tag_colors (scope, name, color) VALUES (?, ?, ?)", [.text(scope), .text(n), .int(Int64(c))])
+        out["\(scope):\(n)"] = c
+        used[scope, default: []].append(c)
+      }
+    }
+    return out
+  }
+
   /** A tag typed again in other capitals is the one already there. */
   private func tagAs(_ raw: String, among known: [String]) -> String {
     let k = clean(raw)

@@ -427,6 +427,25 @@ it("gives a project a kind in the manager's own words, and offers the kinds in u
   expect(try p.list()[0].kind, "Benchmark")
 }
 
+it("keeps a tag's colour for good, and gives two tags of a sort different colours") {
+  let s = try setup()
+  let p = Projects(store: s.store)
+  let a = try p.add(name: "One", kind: "Method", track: "Paper")
+  expect(try p.tagColors(), ["kind:method": 0, "track:paper": 0])
+  // the only project changes its kind: the new kind is not the old one's colour
+  try p.update(a, kind: "Application")
+  expect(try p.tagColors()["kind:application"], 1)
+  try p.update(a, kind: "method")
+  expect(try p.tagColors()["kind:method"], 0)
+  try p.add(name: "Two", kind: "Benchmark", track: "Grant")
+  let c = try p.tagColors()
+  expect([c["kind:method"], c["kind:application"], c["kind:benchmark"], c["track:paper"], c["track:grant"]], [0, 1, 2, 0, 1])
+  // past the palette they start again from the least used
+  for i in 0..<5 { try p.add(name: "More \(i)", kind: "K\(i)") }
+  let d = try p.tagColors()
+  expect((0..<5).map { d["kind:k\($0)"] ?? -1 }, [3, 4, 5, 0, 1])
+}
+
 it("gives a project a track beside its kind") {
   let s = try setup()
   let p = Projects(store: s.store)

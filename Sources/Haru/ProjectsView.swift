@@ -35,24 +35,23 @@ func statusColor(_ s: ProjectStatus) -> Color {
   }
 }
 
-/** A kind's colour: its place among the kinds in use, so each keeps its colour as others are added after it. */
+/** The palette of the tags; `Projects.tagColors()` says which of these each kind and track has. */
 private let kindColors: [Color] = [
   Color(red: 0.20, green: 0.52, blue: 0.90), Color(red: 0.86, green: 0.36, blue: 0.56), Color(red: 0.16, green: 0.64, blue: 0.62),
   Color(red: 0.80, green: 0.52, blue: 0.14), Color(red: 0.50, green: 0.46, blue: 0.86), Color(red: 0.46, green: 0.60, blue: 0.24),
 ]
-func kindColor(_ kind: String, among kinds: [String]) -> Color {
-  kindColors[(kinds.firstIndex { $0.lowercased() == kind.lowercased() } ?? 0) % kindColors.count]
-}
+
+/** Each tag's place in the palette, read again with the projects (see `Model.refresh`). */
+var tagColorIndex: [String: Int] = [:]
 
 /** A kind is a filled round tag; a track (`outlined`) a box with only its edge drawn, so the two read apart. */
 struct KindChip: View {
   let kind: String
-  let kinds: [String]
   var outlined = false
   var body: some View {
+    let i = tagColorIndex[(outlined ? "track:" : "kind:") + kind.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()] ?? 0
     // tracks take the colours from the other end, so the first track is not the first kind's colour
-    let i = kinds.firstIndex { $0.lowercased() == kind.lowercased() } ?? 0
-    let c = outlined ? kindColors[(kindColors.count - 1 - i % kindColors.count)] : kindColor(kind, among: kinds)
+    let c = kindColors[(outlined ? kindColors.count - 1 - i : i) % kindColors.count]
     Text(kind)
       .font(fs(.caption2).weight(.medium))
       .foregroundStyle(c)
@@ -195,8 +194,8 @@ private struct ProjectRow: View {
             .fontWeight(.semibold)
             .foregroundStyle(p.status.closed ? Color.secondary : Color.primary)
             .fixedSize(horizontal: false, vertical: true)
-          if !p.track.isEmpty { KindChip(kind: p.track, kinds: m.projectTracks, outlined: true).opacity(p.status.closed ? 0.6 : 1) }
-          if !p.kind.isEmpty { KindChip(kind: p.kind, kinds: m.projectKinds).opacity(p.status.closed ? 0.6 : 1) }
+          if !p.track.isEmpty { KindChip(kind: p.track, outlined: true).opacity(p.status.closed ? 0.6 : 1) }
+          if !p.kind.isEmpty { KindChip(kind: p.kind).opacity(p.status.closed ? 0.6 : 1) }
           if p.openTodos > 0 {
             Text(L("남은 할 일 \(p.openTodos)", "\(p.openTodos) to do"))
               .font(fs(.caption2).monospacedDigit())
@@ -377,7 +376,7 @@ struct ProjectEditor: View {
           ForEach(known, id: \.self) { k in
             let on = k.lowercased() == text.wrappedValue.trimmingCharacters(in: .whitespaces).lowercased()
             Button { text.wrappedValue = on ? "" : k } label: {
-              KindChip(kind: k, kinds: known, outlined: outlined).opacity(on || text.wrappedValue.isEmpty ? 1 : 0.45)
+              KindChip(kind: k, outlined: outlined).opacity(on || text.wrappedValue.isEmpty ? 1 : 0.45)
             }
             .buttonStyle(.plain)
           }

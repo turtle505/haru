@@ -74,6 +74,7 @@ public final class Store {
       CREATE INDEX IF NOT EXISTS todos_done ON todos(doneDay);
       CREATE INDEX IF NOT EXISTS todos_start ON todos(startDay);
       CREATE TABLE IF NOT EXISTS group_order (name TEXT PRIMARY KEY, pos INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS tag_colors (scope TEXT NOT NULL, name TEXT NOT NULL, color INTEGER NOT NULL, PRIMARY KEY (scope, name));
       CREATE TABLE IF NOT EXISTS projects (
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'planned',
         summary TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', pos INTEGER NOT NULL DEFAULT 0,
