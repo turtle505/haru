@@ -5,7 +5,7 @@ import HaruCore
 func statusLabel(_ s: ProjectStatus) -> String {
   switch s {
   case .active: return L("진행 중", "Active")
-  case .review: return L("검토 중", "Review")
+  case .review: return L("논문 작업 중", "Writing")
   case .planned: return L("예정", "Planned")
   case .hold: return L("보류", "On Hold")
   case .completed: return L("완료", "Completed")
@@ -16,7 +16,7 @@ func statusLabel(_ s: ProjectStatus) -> String {
 func statusIcon(_ s: ProjectStatus) -> String {
   switch s {
   case .active: return "play.circle.fill"
-  case .review: return "eye.circle.fill"
+  case .review: return "pencil.circle.fill"
   case .planned: return "circle.dashed"
   case .hold: return "pause.circle.fill"
   case .completed: return "checkmark.circle.fill"

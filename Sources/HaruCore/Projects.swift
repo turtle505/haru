@@ -4,7 +4,10 @@
 import Foundation
 
 public enum ProjectStatus: String, CaseIterable {
-  /** the order they are shown in: what is being worked on, what waits, what is closed */
+  /**
+   * The order they are shown in: what is being worked on, what waits, what is closed. `review` is a project whose
+   * work is done and which is now being written up (shown as "Writing").
+   */
   case active, review, planned, hold, completed, dropped
 
   /** closed for good: finished or given up */

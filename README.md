@@ -16,7 +16,7 @@
 <p align="center">
   <img src="docs/panel.png" alt="The panel in light mode: a calendar, then to-dos in groups, one marked as a must" width="360">
   &nbsp;
-  <img src="docs/projects-dark.png" alt="The projects tab in dark mode: projects under Active, Review, Planned, On Hold, Completed and Dropped" width="360">
+  <img src="docs/projects-dark.png" alt="The projects tab in dark mode: projects under Active, Writing, Planned, On Hold, Completed and Dropped" width="360">
 </p>
 
 ## Why
@@ -83,7 +83,7 @@ A checklist icon appears in the menu bar. If it does not, the menu bar is probab
 | Action | How |
 |---|---|
 | Add a project | **＋** at the top (⌘N): a card opens for the name and, if you like, a line saying what it is, the status (Planned unless you pick another), a track, a kind and a start day |
-| Change the status | Click the round status mark on the row and pick one: Active, Review, Planned, On Hold, Completed or Dropped. Projects are listed under their status in that order; Completed and Dropped start folded, and a click on any heading folds or unfolds it |
+| Change the status | Click the round status mark on the row and pick one: Active, Writing (the work is done and is being written up), Planned, On Hold, Completed or Dropped. Projects are listed under their status in that order; Completed and Dropped start folded, and a click on any heading folds or unfolds it |
 | Give it a track and a kind | Two tags in your own words, typed in the **Track** and **Kind** fields when adding or editing: the track for what the project is for (say `Paper`, `Grant`, `Coursework`), the kind for what sort of work it is (say `Method`, `Application`). They show beside the name, the track as an outlined box and the kind as a filled tag. Ones already in use are shown beside the field to click, and are also under **Track** and **Kind** in the row's menu |
 | Start day | Under the project is how long it has been running, in the colour of its status, and the day it started (`3 mo 21 d  since 2026-09-01`). The day is whatever you set in the form's **Start** row; a project with none shows no dates at all, and one still to come reads `in 2 mo 8 d  starts …`. A project that is Completed or Dropped shows from when to when it ran |
 | Edit, notes | Double-click the name, or **Edit** and **Edit notes** in the row's ⋯ menu |
