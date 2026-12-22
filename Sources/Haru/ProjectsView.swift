@@ -396,7 +396,7 @@ struct ProjectEditor: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
+    FormCard {
       VStack(alignment: .leading, spacing: 3) {
         TextField("", text: $d.name)
           .textFieldStyle(.plain)
@@ -469,9 +469,6 @@ struct ProjectEditor: View {
       .padding(.horizontal, 10)
       .padding(.vertical, 7)
     }
-    .background(RoundedRectangle(cornerRadius: 9).fill(Color(nsColor: .controlBackgroundColor)))
-    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.secondary.opacity(0.25), lineWidth: 1))
-    .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
     .onAppear { focused = true }
   }
 }

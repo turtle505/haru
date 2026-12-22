@@ -20,12 +20,52 @@ struct SaveCancel: View {
   }
 }
 
-/** One line of text; `group` (non-nil) adds a field for the group name, with the names used lately to pick from. */
+/** The card every form is drawn on. */
+struct FormCard<Content: View>: View {
+  @ViewBuilder let content: () -> Content
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0, content: content)
+      .background(RoundedRectangle(cornerRadius: 9).fill(Color(nsColor: .controlBackgroundColor)))
+      .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.secondary.opacity(0.25), lineWidth: 1))
+      .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
+  }
+}
+
+/** A small grey tag to click: a group to file the to-do under. `icon` marks the ones that are projects. */
+struct PickChip: View {
+  let label: String
+  var icon: String?
+  let on: Bool
+  let dim: Bool
+  let action: () -> Void
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 3) {
+        if let icon { Image(systemName: icon).font(fs(.caption2)) }
+        Text(label).font(fs(.caption2).weight(.medium)).lineLimit(1)
+      }
+      .foregroundStyle(on ? Color.white : Color.primary.opacity(0.75))
+      .padding(.horizontal, 6)
+      .padding(.vertical, 2)
+      .background(Capsule().fill(on ? Color.accentColor : Color.secondary.opacity(0.14)))
+      .opacity(dim ? 0.5 : 1)
+      .fixedSize()
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+}
+
+/**
+ * One line of text, as a card. `group` (non-nil) adds a row for the group: a field to type it in, and beside it
+ * the open projects and the groups used lately as tags to click.
+ */
 struct LineEditor: View {
   @State var text: String
   @State var group: String
   let placeholder: String
   let withGroup: Bool
+  let isNew: Bool
   let known: [String]
   let projects: [String]
   let save: (String, String?) -> Void
@@ -37,6 +77,7 @@ struct LineEditor: View {
     _group = State(initialValue: group ?? "")
     self.placeholder = placeholder
     withGroup = group != nil
+    isNew = text.isEmpty
     self.known = known
     self.projects = projects
     self.save = save
@@ -45,37 +86,67 @@ struct LineEditor: View {
 
   private func submit() { save(text, withGroup ? group : nil) }
 
+  private var buttons: some View {
+    HStack(spacing: 8) {
+      Button(L("취소", "Cancel"), action: cancel).keyboardShortcut(.cancelAction)
+      Button(isNew ? L("추가", "Add") : L("저장", "Save"), action: submit).buttonStyle(.borderedProminent)
+    }
+    .controlSize(.small)
+  }
+
+  private func chip(_ name: String, icon: String? = nil) -> some View {
+    let typed = group.trimmingCharacters(in: .whitespaces).lowercased()
+    let on = name.lowercased() == typed
+    return PickChip(label: name, icon: icon, on: on, dim: !on && !typed.isEmpty) { group = on ? "" : name }
+  }
+
   var body: some View {
-    VStack(alignment: .leading, spacing: 5) {
-      TextField(placeholder, text: $text)
-        .textFieldStyle(.roundedBorder)
-        .focused($focused)
-        .onSubmit(submit)
-      HStack(spacing: 6) {
-        if withGroup {
-          TextField(L("묶음 (선택)", "Group (optional)"), text: $group)
-            .textFieldStyle(.roundedBorder)
-            .frame(maxWidth: sz(150))
+    FormCard {
+      HStack(spacing: 8) {
+        TextField("", text: $text)
+          .textFieldStyle(.plain)
+          .font(fs(.body))
+          .hint(placeholder, show: text.isEmpty, font: fs(.body))
+          .focused($focused)
+          .onSubmit(submit)
+        // a form with nothing else in it keeps its buttons on the same line
+        if !withGroup { buttons }
+      }
+      .padding(.horizontal, 10)
+      .padding(.vertical, withGroup ? 9 : 6)
+      if withGroup {
+        Divider()
+        HStack(alignment: .center, spacing: 8) {
+          Text(L("묶음", "Group")).font(fs(.caption)).foregroundStyle(.secondary).frame(width: sz(44), alignment: .leading)
+          TextField("", text: $group)
+            .textFieldStyle(.plain)
+            .font(fs(.callout))
+            .hint(L("없음", "none"), show: group.isEmpty, font: fs(.callout))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.10)))
+            .frame(width: sz(120))
             .onSubmit(submit)
-          if !known.isEmpty || !projects.isEmpty {
-            Menu {
-              if !projects.isEmpty {
-                Section(L("프로젝트", "Projects")) { ForEach(projects, id: \.self) { g in Button(g) { group = g } } }
-              }
-              if !known.isEmpty {
-                Section(L("최근 쓴 묶음", "Groups used lately")) { ForEach(known, id: \.self) { g in Button(g) { group = g } } }
-              }
-            } label: {
-              Image(systemName: "chevron.down")
+          ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 5) {
+              ForEach(projects, id: \.self) { chip($0, icon: "folder") }
+              ForEach(known, id: \.self) { chip($0) }
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help(L("프로젝트나 최근 쓴 묶음에서 고르기", "Pick a project or a group used lately"))
+            .padding(.vertical, 1)
           }
         }
-        Spacer()
-        SaveCancel(save: submit, cancel: cancel)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        Divider()
+        HStack(spacing: 8) {
+          Text(L("↩ 저장 · esc 취소 · 맨 앞에 ! 를 붙이면 꼭 할 일", "↩ saves · esc cancels · start with ! for a must"))
+            .font(fs(.caption2)).foregroundStyle(.tertiary).lineLimit(1)
+            .opacity(isNew ? 1 : 0)
+          Spacer()
+          buttons
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
       }
     }
     .onAppear { focused = true }
