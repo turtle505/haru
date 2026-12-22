@@ -2,6 +2,27 @@
 import SwiftUI
 import HaruCore
 
+/** The way back to today: filled with the accent colour while another day or month is in view, quiet otherwise. */
+struct TodayButton: View {
+  let label: String
+  let strong: Bool
+  let action: () -> Void
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 3) {
+        Image(systemName: "arrow.uturn.backward").font(fs(.caption2).weight(.semibold))
+        Text(label).font(fs(.caption).weight(.semibold))
+      }
+      .foregroundStyle(strong ? Color.white : Color.accentColor)
+      .padding(.horizontal, 8)
+      .padding(.vertical, 3)
+      .background(Capsule().fill(strong ? Color.accentColor : Color.accentColor.opacity(0.14)))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+}
+
 struct CalendarView: View {
   @ObservedObject var m: Model
 
@@ -22,7 +43,7 @@ struct CalendarView: View {
         Spacer()
         Text(monthLabel(month)).font(fs(.subheadline).weight(.semibold))
         Spacer()
-        Button(L("오늘", "Today")) { m.pick(today) }.font(fs(.caption))
+        TodayButton(label: L("오늘", "Today"), strong: selected != today || month != String(today.prefix(7))) { m.pick(today) }
         Button { m.shiftCalendar(1) } label: { Image(systemName: "chevron.right") }
           .help(L("다음 달", "Next month"))
       }

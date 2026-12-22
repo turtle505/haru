@@ -81,7 +81,7 @@ struct PanelView: View {
       if !projects {
         Text(dayLabel(m.viewDay ?? m.real.date)).font(fs(.subheadline)).foregroundStyle(.secondary)
         if !m.isToday {
-          Button(L("오늘로", "Back to today")) { m.pick(m.real.today) }.buttonStyle(.borderless).font(fs(.caption))
+          TodayButton(label: L("오늘로", "Today"), strong: true) { m.pick(m.real.today) }
         }
       }
       Spacer()

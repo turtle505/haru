@@ -11,6 +11,8 @@ func snapshot(to file: String, history: Bool, drop: String? = nil) throws {
   if history { model.openHistory() }
   if CommandLine.arguments.contains("renaming"), let g = model.real.groups.first(where: { !$0.name.isEmpty }) { model.editing = .group(g.name) }
   LineEditor.picksOpen = CommandLine.arguments.contains("picks")
+  if CommandLine.arguments.contains("calendar") { model.calOpen = true }
+  if let d = CommandLine.arguments.first(where: { $0.hasPrefix("day=") }) { model.pick(String(d.dropFirst(4))) }
   if CommandLine.arguments.contains("newtodo") { model.editing = .add(group: nil, parent: nil) }
   if CommandLine.arguments.contains("projects") {
     model.tab = .projects
