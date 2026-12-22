@@ -15,7 +15,7 @@ HARU_DB=/tmp/x.db swift run Haru snapshot out.png [history|projects]   # the pan
 
 `HaruCheck` always runs every case (there is no filter) and takes under a second once built; a failure prints the line, what it got and what it wanted.
 
-`snapshot` takes more words after the file, each putting the panel in one state (`Snapshot.swift` is the list): `calendar`, `day=YYYY-MM-DD`, `newtodo`, `picks`, `renaming`; with `projects`: `unfold`, `adding`, `editing`, `progress`, `open` (opens all but the first project, so their progress and events show), `addevent`. `drop=<text>@<y>` acts out dragging that item, group or project to height y and also writes `<out>.after.png`. `HARU_DARK=1` draws it dark, `HARU_SCALE=1.2` at another text size. It uses the real clock, so a made-up list needs days near today.
+`snapshot` takes more words after the file, each putting the panel in one state (`Snapshot.swift` is the list): `calendar`, `day=YYYY-MM-DD`, `newtodo`, `picks`, `renaming`; with `projects`: `unfold`, `adding`, `editing`, `progress`, `open` (opens all but the first project, so their progress and events show), `open=<name>` (opens that one), `addevent`. `drop=<text>@<y>` acts out dragging that item, group or project to height y and also writes `<out>.after.png`. `HARU_DARK=1` draws it dark, `HARU_SCALE=1.2` at another text size. It uses the real clock, so a made-up list needs days near today.
 
 This Mac has Command Line Tools only, no Xcode: `swift test` does not work (no XCTest, no Swift Testing), which is why the checks are an executable target. No widgets or app extensions for the same reason.
 

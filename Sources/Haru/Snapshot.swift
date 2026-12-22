@@ -21,6 +21,9 @@ func snapshot(to file: String, history: Bool, drop: String? = nil) throws {
     if CommandLine.arguments.contains("adding") { model.projectEditing = .add }
     if CommandLine.arguments.contains("progress"), let id = model.projectList.dropFirst().first?.id { model.projectEditing = .progress(id) }
     if CommandLine.arguments.contains("open") { model.openProjects = Set(model.projectList.dropFirst().map { $0.id }) }
+    for name in CommandLine.arguments.filter({ $0.hasPrefix("open=") }).map({ String($0.dropFirst(5)) }) {
+      if let id = model.projectList.first(where: { $0.name == name })?.id { model.openProjects.insert(id) }
+    }
     if CommandLine.arguments.contains("addevent"), let id = model.projectList.first?.id { model.projectEditing = .event(project: id, event: nil) }
     if CommandLine.arguments.contains("editing"), let id = model.projectList.first?.id { model.projectEditing = .edit(id) }
   }

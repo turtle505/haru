@@ -14,7 +14,7 @@
 <p align="center"><strong>English</strong> · <a href="README.ko.md">한국어</a> &nbsp;|&nbsp; <a href="#why">Why</a> · <a href="#installation">Installation</a> · <a href="#controls">Controls</a> · <a href="#your-data">Your data</a> · <a href="#for-developers">For developers</a></p>
 
 <p align="center">
-  <img src="docs/projects-dark.png" alt="The projects tab in dark mode: projects under Active, Writing, Review, Waiting, Planned, On Hold, Completed and Dropped" width="360">
+  <img src="docs/projects-dark.png" alt="The projects tab in dark mode: projects under Active, Writing, Review, Waiting, Planned and Completed; the first is opened, showing its progress and three activities (two lab meetings and a poster)" width="360">
   &nbsp;
   <img src="docs/panel.png" alt="Today's list in light mode: a calendar, then to-dos in groups, one marked as a must" width="360">
 </p>

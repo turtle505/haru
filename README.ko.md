@@ -14,7 +14,7 @@
 <p align="center"><a href="README.md">English</a> · <strong>한국어</strong> &nbsp;|&nbsp; <a href="#왜-만들었나">왜 만들었나</a> · <a href="#설치">설치</a> · <a href="#조작법">조작법</a> · <a href="#내-데이터">내 데이터</a> · <a href="#개발자용">개발자용</a></p>
 
 <p align="center">
-  <img src="docs/projects-dark.ko.png" alt="어두운 모드의 프로젝트 탭: 진행 중, 논문 작업 중, 심사 중, 대기 중, 예정, 보류, 완료, 중단 아래에 프로젝트가 있음" width="360">
+  <img src="docs/projects-dark.ko.png" alt="어두운 모드의 프로젝트 탭: 진행 중, 논문 작업 중, 심사 중, 대기 중, 예정, 완료 아래에 프로젝트가 있고, 첫 프로젝트는 열려 있어 진행 상황과 활동 세 개(랩미팅 둘, 포스터 하나)가 보임" width="360">
   &nbsp;
   <img src="docs/panel.ko.png" alt="밝은 모드의 오늘 할 일: 달력 아래에 묶음별 할 일이 있고, 하나는 꼭 해야 할 일로 표시됨" width="360">
 </p>
