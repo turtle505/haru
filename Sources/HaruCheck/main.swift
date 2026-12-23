@@ -582,6 +582,89 @@ it("keeps what was done for a project, the latest first, and offers the kinds in
   expect(try events(b).count, 1)
 }
 
+it("keeps dates to keep in mind, the nearest first, and drops one the day after its last") {
+  let s = try setup()
+  var day = "2026-12-23"
+  let k = KeyDates(store: s.store, today: { day })
+  let talk = try k.add(text: " Abstract due ", day: "2027-01-04")
+  let conf = try k.add(text: "Conference", day: "2027-01-12", endDay: "2027-01-14")
+  try k.add(text: "Seminar", day: "2026-12-23")
+  // an end that is not later than the start leaves one day
+  let odd = try k.add(text: "Backwards", day: "2027-02-10", endDay: "2027-02-01")
+  func lines(_ ds: [KeyDate]) -> [String] { ds.map { "\($0.text) \($0.day)\($0.endDay == $0.day ? "" : "~" + $0.endDay)" } }
+  expect(lines(try k.upcoming()), ["Seminar 2026-12-23", "Abstract due 2027-01-04", "Conference 2027-01-12~2027-01-14", "Backwards 2027-02-10"])
+  expect(try k.past().count, 0)
+  let all = try k.list()
+  func cd(_ id: Int64) throws -> Countdown { countdown(try k.list().first { $0.id == id }!, today: day) }
+  expect(countdown(all[0], today: day), .today)
+  expect(try cd(talk), .ahead(12))
+  expect(try cd(conf), .ahead(20))
+  // each takes a colour the others to come do not have
+  expect(Set(all.map { $0.color }).count, 4)
+  // a date of several days is under way from its first day to its last, and past the day after
+  day = "2027-01-13"
+  expect(try cd(conf), .running(day: 2, of: 3))
+  expect(lines(try k.upcoming()), ["Conference 2027-01-12~2027-01-14", "Backwards 2027-02-10"])
+  expect(lines(try k.past()), ["Abstract due 2027-01-04", "Seminar 2026-12-23"])
+  day = "2027-01-15"
+  expect(try cd(conf), .past(1))
+  expect(lines(try k.upcoming()), ["Backwards 2027-02-10"])
+  // what can be changed, and what is refused
+  try k.update(odd, text: "Defence", endDay: "2027-02-11")
+  try k.update(conf, endDay: "")
+  expect(lines(try k.list().filter { [odd, conf].contains($0.id) }), ["Conference 2027-01-12", "Defence 2027-02-10~2027-02-11"])
+  expectThrows { try k.add(text: " ", day: "2027-03-01") }
+  expectThrows { try k.add(text: "No day", day: "soon") }
+  expectThrows { try k.update(odd, text: "") }
+  try k.delete(odd)
+  expect(try k.upcoming().count, 0)
+  // notes, kept through a change that does not name them
+  let n = try k.add(text: "Viva", day: "2027-03-01", notes: " Room 301\nBring the slides ")
+  try k.update(n, text: "Defence")
+  expect(try k.list().first { $0.id == n }?.notes, "Room 301\nBring the slides")
+  try k.update(n, notes: "")
+  expect(try k.list().first { $0.id == n }?.notes, "")
+}
+
+it("draws dates that share a day on different lines of the calendar") {
+  func d(_ id: Int64, _ a: String, _ b: String) -> KeyDate { KeyDate(id: id, text: "", day: a, endDay: b, color: 0) }
+  let lanes = dateLanes([d(1, "2027-01-12", "2027-01-14"), d(2, "2027-01-13", "2027-01-13"), d(3, "2027-01-14", "2027-01-20"), d(4, "2027-01-15", "2027-01-15"), d(5, "2027-01-12", "2027-01-12")])
+  // the longer of two that start together is on the first line; a line is taken again once it is free
+  expect(lanes, [1: 0, 5: 1, 2: 1, 3: 1, 4: 0])
+}
+
+it("moves on through a date field as its parts fill up") {
+  func typed(_ p: DayPart, _ old: String, _ new: String, fresh: Bool = false) -> String { let r = dayPartTyped(p, was: old, now: new, fresh: fresh); return "\(r.text)\(r.done ? ">" : "")" }
+  // a year is done at four digits
+  expect(typed(.year, "202", "2027"), "2027>")
+  expect(typed(.year, "20", "202"), "202")
+  // a month at two, or at one that cannot start a two-digit month
+  expect(typed(.month, "", "1"), "1")
+  expect(typed(.month, "1", "12"), "12>")
+  expect(typed(.month, "", "3"), "3>")
+  expect(typed(.month, "1", "19"), "12>")
+  // a day likewise: 1 to 3 wait for a second digit
+  expect(typed(.day, "", "3"), "3")
+  expect(typed(.day, "", "4"), "4>")
+  expect(typed(.day, "3", "31"), "31>")
+  expect(typed(.day, "", "0"), "0")
+  // the first digit typed into a part that already holds something replaces it
+  expect(typed(.month, "12", "123", fresh: true), "3>")
+  expect(typed(.year, "2026", "20262", fresh: true), "2")
+  expect(typed(.day, "23", "231"), "23>")
+  // a separator finishes a part; anything that is not a digit is dropped
+  expect(typed(.month, "", "1/"), "1>")
+  expect(typed(.day, "", "x"), "")
+  // the parts make a day, one past the month's end taken as its last
+  expect(dayFromParts("2027", "1", "4"), "2027-01-04")
+  expect(dayFromParts("2027", "2", "31"), "2027-02-28")
+  expect(dayFromParts("2028", "2", "31"), "2028-02-29")
+  expect(dayFromParts("202", "2", "3"), nil)
+  expect(dayFromParts("2027", "", "3"), nil)
+  expect(dayFromParts("2027", "13", "3"), nil)
+  expect(dayFromParts("2027", "1", "0"), nil)
+}
+
 it("counts the time between two days in years, months and days") {
   func f(_ a: String, _ b: String) -> String { let s = span(a, b); return "\(s.years) \(s.months) \(s.days)" }
   expect(f("2026-09-01", "2026-09-01"), "0 0 0")
@@ -666,6 +749,12 @@ it("opens a list made before there were projects, or before they had kinds") {
   try p.add(name: "First", kind: "Method")
   expect(try p.list().map { "\($0.name)|\($0.kind)" }, ["Earlier|", "First|Method"])
   expect(try store.count(), 1)
+  // and dates from before they had notes
+  try store.db.exec("DROP TABLE key_dates; CREATE TABLE key_dates (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, day TEXT NOT NULL, endDay TEXT NOT NULL, color INTEGER NOT NULL DEFAULT 0, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL); INSERT INTO key_dates (text, day, endDay, createdAt, updatedAt) VALUES ('Old date', '2027-01-04', '2027-01-04', 1, 1);")
+  let dates = KeyDates(store: try Store(path: file))
+  expect(try dates.list().map { "\($0.text)|\($0.notes)" }, ["Old date|"])
+  try dates.update(try dates.list()[0].id, notes: "Kept")
+  expect(try dates.list()[0].notes, "Kept")
 }
 
 print(failures == 0 ? "\nall checks passed" : "\n\(failures) failed")

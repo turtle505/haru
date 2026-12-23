@@ -12,8 +12,16 @@ struct PopoverPanel: View {
 
 struct PanelView: View {
   @ObservedObject var m: Model
+  /** the ordinary window, which also shows the dates to keep in mind; the menu bar panel shows to-dos only */
+  var inWindow = false
+  /** the window's width: from `wideWidth` on, the dates have a column of their own */
+  @State private var width: CGFloat = 0
+
+  /** how wide the window has to be for the dates to stand beside the list */
+  static let wideWidth: CGFloat = 640
 
   var body: some View {
+    let wide = inWindow && width >= PanelView.wideWidth
     VStack(spacing: 0) {
       if m.showHistory {
         HistoryView(m: m)
@@ -22,8 +30,23 @@ struct PanelView: View {
         if m.tab == .projects {
           Divider()
           ProjectsView(m: m)
+        } else if wide {
+          Divider()
+          HStack(spacing: 0) {
+            VStack(spacing: 0) {
+              if m.calOpen { CalendarView(m: m, showDates: true).padding(.top, 8) }
+              Divider()
+              list
+            }
+            Divider()
+            DatesList(m: m, wide: true).frame(width: sz(250))
+          }
         } else {
-          if m.calOpen { CalendarView(m: m) }
+          if m.calOpen { CalendarView(m: m, showDates: inWindow) }
+          if inWindow {
+            Divider()
+            DatesList(m: m, wide: false)
+          }
           Divider()
           list
         }
@@ -37,6 +60,7 @@ struct PanelView: View {
     // a new size redraws everything, the small views that do not watch the model too
     .id(m.textScale)
     .background(Color(nsColor: .windowBackgroundColor))
+    .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } })
   }
 
   private var title: String {

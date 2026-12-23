@@ -29,8 +29,16 @@ func snapshot(to file: String, history: Bool, drop: String? = nil) throws {
   }
   if let id = model.real.all.first(where: { !$0.notes.isEmpty })?.id { model.openNotes.insert(id) }
   if let s = ProcessInfo.processInfo.environment["HARU_SCALE"].flatMap(Double.init) { model.textScale = s }
-  let size = NSSize(width: (420 * min(model.textScale, 1.3)).rounded(), height: (620 * min(model.textScale, 1.25)).rounded())
-  let view = NSHostingView(rootView: PopoverPanel(m: model))
+  // `window` draws the ordinary window (which also shows the dates), `width=<n>` that wide
+  let asWindow = CommandLine.arguments.contains("window")
+  let wide = CommandLine.arguments.first { $0.hasPrefix("width=") }.flatMap { Double($0.dropFirst(6)) }
+  if CommandLine.arguments.contains("adddate") { model.dateEditing = .add }
+  if CommandLine.arguments.contains("alldates") { model.allDatesOpen = true }
+  model.openDateNotes = Set(model.upcomingDates.filter { !$0.notes.isEmpty }.map { $0.id })
+  if CommandLine.arguments.contains("editdate"), let id = model.upcomingDates.first?.id { model.dateEditing = .edit(id) }
+  if CommandLine.arguments.contains("pastdates") { model.pastDatesOpen = true }
+  let size = asWindow ? NSSize(width: wide ?? 440, height: 680) : NSSize(width: (420 * min(model.textScale, 1.3)).rounded(), height: (620 * min(model.textScale, 1.25)).rounded())
+  let view = asWindow ? NSHostingView(rootView: AnyView(PanelView(m: model, inWindow: true).frame(width: size.width, height: size.height))) : NSHostingView(rootView: AnyView(PopoverPanel(m: model)))
   let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
   window.contentView = view
   func draw(_ path: String) throws {

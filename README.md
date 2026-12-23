@@ -32,7 +32,7 @@ Haru keeps both in one small native app (SwiftUI, about 1 MB, no dependencies) t
 | 🧭 **Statuses that follow how research goes.** Active → Writing (the work is done and is being written up) → Review (submitted) → Completed, with Waiting (your part is done; someone else's result is awaited), Planned, On Hold and Dropped beside them. | 🏷️ **Track and kind, in your own words.** What the project is for (`Paper`, `Grant`, `Coursework`, `Competition`) and what sort of work it is (`Method`, `Application`). Each tag keeps its own colour. |
 | ⏱️ **How long it has been running.** `3 mo 21 d  since 2026-09-01` under each project; a closed one shows from when to when it ran. | 📈 **Progress and results.** A few lines on where it stands or what came of it, dated the day you wrote them. |
 | 🔗 **Tied to the daily list.** A to-do filed under a project is counted on it (`3 to do`), so a project with nothing moving is easy to spot. | 📝 **A line saying what it is, and notes**, for when you come back to it in three months. |
-| 🎤 **Talks, posters, lab meetings.** What you did for the project and on which day, each with a kind in your own words, the latest first. | |
+| 🎤 **Talks, posters, lab meetings.** What you did for the project and on which day, each with a kind in your own words, the latest first. | 🗓️ **Dates to keep in mind.** A deadline, a defence, a conference of several days: a bar in the window's calendar and `D-12` in a list beside it. |
 
 ### Getting through the day
 
@@ -105,6 +105,18 @@ A checklist icon appears in the menu bar. If it does not, the menu bar is probab
 | Change the order | Drag a project to another place among those of the same status |
 | See its to-dos | A project whose name is also a group's shows how many to-dos are still open in that group (`3 to do`). Nothing has to be linked: the same name is enough |
 | Delete | **Delete** in the row's menu. The project goes, with its activities; its to-dos stay |
+
+### Dates to keep in mind
+
+A deadline, a defence, a conference: things that happen on a day whether or not anything is ticked off. They show in the window only (**⋯ → Open in a window**); the menu bar panel stays a list of to-dos.
+
+| Action | How |
+|---|---|
+| Add a date | **＋** beside **Coming up**: what it is and its day (the day picked in the calendar, when that is a later one). **A last day** makes it run over several days, and **Notes** takes a few lines (where, what to bring); a date with notes has a note button on its line that shows or hides them |
+| See how long is left | Each line says `D-12`, `D-DAY` on the day, or `day 2 of 3` while a date of several days is under way; within a week it turns orange, within three days red. A date leaves the list the day after its last one and is kept under **Past** |
+| See them in the calendar | Each date is a bar under its day with its name written on it, in the colour of the dot on its line; one that lasts several days runs across them. A name too long for its bar is cut short. Up to three bars a day; a `+` says there are more. The pointer on a bar names it; a click on a line shows its day |
+| Where the list is | Between the calendar and the to-dos, the nearest three until **more** is clicked. In a window 640 points wide or more it has a column of its own on the right |
+| Edit, delete | Double-click a line to edit it; right-click to delete it |
 
 ### Settings
 

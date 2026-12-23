@@ -84,6 +84,9 @@ public final class Store {
         id INTEGER PRIMARY KEY AUTOINCREMENT, projectId INTEGER NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL DEFAULT '',
         text TEXT NOT NULL DEFAULT '', createdAt INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS project_events_project ON project_events(projectId);
+      CREATE TABLE IF NOT EXISTS key_dates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, day TEXT NOT NULL, endDay TEXT NOT NULL, color INTEGER NOT NULL DEFAULT 0,
+        createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, notes TEXT NOT NULL DEFAULT '');
       """)
     // a list from before items could be moved: they were in the order they were added
     let cols = try db.query("PRAGMA table_info(todos)").compactMap { $0["name"]?.text }
@@ -110,6 +113,10 @@ public final class Store {
     // until writing up and being under review were told apart, "review" was the name of writing up
     if (try db.query("PRAGMA user_version").first?["user_version"]?.int ?? 0) < 1 {
       try db.exec("UPDATE projects SET status = 'writing' WHERE status = 'review'; PRAGMA user_version = 1;")
+    }
+    // dates from before one could carry notes: none has any
+    if !(try db.query("PRAGMA table_info(key_dates)").contains { $0["name"]?.text == "notes" }) {
+      try db.exec("ALTER TABLE key_dates ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
     }
     if !cols.contains("must") { try db.exec("ALTER TABLE todos ADD COLUMN must INTEGER NOT NULL DEFAULT 0") }
   }

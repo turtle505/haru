@@ -112,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   private func showWindow(activate: Bool = true) {
     closePanel()
     if window == nil {
-      let w = NSWindow(contentViewController: NSHostingController(rootView: PanelView(m: model).frame(minWidth: 380, minHeight: 420)))
+      let w = NSWindow(contentViewController: NSHostingController(rootView: PanelView(m: model, inWindow: true).frame(minWidth: 380, minHeight: 420)))
       w.title = L("하루", "Haru")
       w.setContentSize(NSSize(width: 440, height: 680))
       w.isReleasedWhenClosed = false

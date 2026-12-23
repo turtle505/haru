@@ -20,6 +20,20 @@ struct SaveCancel: View {
   }
 }
 
+extension View {
+  /**
+   * For a text field of several lines: Shift-Return starts a new line (Return alone still saves), as in the
+   * notes boxes. A field does this by itself only with Option.
+   */
+  func shiftReturnNewLine() -> some View {
+    onKeyPress(.return, phases: .down) { press in
+      guard press.modifiers.contains(.shift) else { return .ignored }
+      NSApp.sendAction(#selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)), to: nil, from: nil)
+      return .handled
+    }
+  }
+}
+
 /** The card every form is drawn on. */
 struct FormCard<Content: View>: View {
   @ViewBuilder let content: () -> Content
@@ -262,6 +276,92 @@ struct NotesEditor: View {
       .controlSize(.small)
     }
     .onAppear { focused = true }
+  }
+}
+
+/**
+ * A day typed as year, month, day: each part hands the keyboard to the next when it is full (four digits of a
+ * year, two of a month, or one that cannot be the first of two), so a date is typed straight through. The rules
+ * are `dayPartTyped` in HaruCore.
+ */
+struct DayField: View {
+  @Binding var date: Date
+  var submit: () -> Void = {}
+  @State private var y = ""
+  @State private var mo = ""
+  @State private var d = ""
+  /** the part that has just taken the keyboard: the first digit typed into it replaces what it holds */
+  @State private var freshPart: DayPart?
+  @FocusState private var focus: DayPart?
+
+  private func load() {
+    let s = localDate(date)
+    y = String(s.prefix(4))
+    mo = String(Int(s.dropFirst(5).prefix(2)) ?? 1)
+    d = String(Int(s.suffix(2)) ?? 1)
+  }
+
+  /** Hands what the parts make to whoever holds the date, once they make one. */
+  private func push() {
+    if let s = dayFromParts(y, mo, d), s != localDate(date) { date = dateOf(s) }
+  }
+
+  private func part(_ p: DayPart, _ text: Binding<String>, width: CGFloat) -> some View {
+    TextField("", text: text)
+      .textFieldStyle(.plain)
+      .multilineTextAlignment(.center)
+      .font(fs(.callout).monospacedDigit())
+      .frame(width: width)
+      .focused($focus, equals: p)
+      .onChange(of: text.wrappedValue) { old, new in
+        let r = dayPartTyped(p, was: old, now: new, fresh: freshPart == p)
+        if freshPart == p { freshPart = nil }
+        if r.text != new { text.wrappedValue = r.text }
+        push()
+        if r.done && focus == p {
+          if p == .year { focus = .month } else if p == .month { focus = .day }
+        }
+      }
+      // backwards out of an empty part
+      .onKeyPress(.delete, phases: .down) { _ in
+        guard text.wrappedValue.isEmpty, p != .year else { return .ignored }
+        focus = p == .day ? .month : .year
+        return .handled
+      }
+      .onSubmit {
+        push()
+        submit()
+      }
+  }
+
+  var body: some View {
+    let sep = prefersKorean ? "." : "-"
+    HStack(spacing: 1) {
+      part(.year, $y, width: sz(34))
+      Text(sep).foregroundStyle(.tertiary)
+      part(.month, $mo, width: sz(19))
+      Text(sep).foregroundStyle(.tertiary)
+      part(.day, $d, width: sz(19))
+      if prefersKorean { Text(sep).foregroundStyle(.tertiary) }
+    }
+    .font(fs(.callout).monospacedDigit())
+    .padding(.horizontal, 6)
+    .padding(.vertical, 4)
+    .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.10)))
+    .fixedSize()
+    .onAppear(perform: load)
+    // the keyboard has left a part: what was half typed goes back to the day it stands for
+    .onChange(of: focus) { old, new in
+      if old != nil {
+        push()
+        load()
+      }
+      freshPart = new
+    }
+    .onChange(of: date) { _, _ in
+      if dayFromParts(y, mo, d) != localDate(date) && focus == nil { load() }
+    }
+    .help(L("연도 네 자리를 치면 월로, 월을 치면 일로 넘어갑니다", "Type the year and it moves on to the month, then to the day"))
   }
 }
 

@@ -42,7 +42,7 @@ func statusColor(_ s: ProjectStatus) -> Color {
 }
 
 /** The palette of the tags; `Projects.tagColors()` says which of these each kind and track has. */
-private let kindColors: [Color] = [
+let kindColors: [Color] = [
   // calm, greyed colours only, and no pink
   // (blue, ochre, teal, violet, sage, brown: neighbours in the list are far apart, since the first tags are the ones seen most)
   Color(red: 0.27, green: 0.47, blue: 0.72), Color(red: 0.72, green: 0.54, blue: 0.22), Color(red: 0.20, green: 0.56, blue: 0.55),
@@ -543,7 +543,7 @@ struct ProjectEditor: View {
         tagRow(L("종류", "Kind"), L("예: Method", "e.g. Method"), $d.kind, kinds, outlined: false)
         row(L("시작일", "Start")) {
           if dated {
-            DatePicker("", selection: $date, displayedComponents: .date).labelsHidden().datePickerStyle(.field).environment(\.locale, dateFieldLocale()).fixedSize()
+            DayField(date: $date, submit: submit)
             Button { dated = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
               .buttonStyle(.plain)
               .help(L("시작일 지우기", "Take the start day away"))
@@ -559,7 +559,7 @@ struct ProjectEditor: View {
             .buttonStyle(.plain)
           }
         }
-        // how it is going: as many lines as it takes (Return saves, Option-Return starts a new line)
+        // how it is going: as many lines as it takes (Return saves, Shift-Return starts a new line)
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text(d.status.closed ? L("결과", "Result") : L("진행", "Progress")).font(fs(.caption)).foregroundStyle(.secondary).frame(width: sz(44), alignment: .leading)
           TextField("", text: $d.progress, axis: .vertical)
@@ -571,12 +571,13 @@ struct ProjectEditor: View {
             .padding(.vertical, 4)
             .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.10)))
             .onSubmit(submit)
+            .shiftReturnNewLine()
         }
         .padding(.top, 1)
         // the day it ended, only for a project that is closed
         if d.status.closed {
           row(L("종료일", "End")) {
-            DatePicker("", selection: $endDate, displayedComponents: .date).labelsHidden().datePickerStyle(.field).environment(\.locale, dateFieldLocale()).fixedSize()
+            DayField(date: $endDate, submit: submit)
           }
         }
       }
@@ -584,7 +585,7 @@ struct ProjectEditor: View {
       .padding(.vertical, 8)
       Divider()
       HStack(spacing: 8) {
-        Text(L("↩ 저장 · ⌥↩ 줄 바꿈 · esc 취소", "↩ saves · ⌥↩ new line · esc cancels")).font(fs(.caption2)).foregroundStyle(.tertiary).lineLimit(1)
+        Text(L("↩ 저장 · ⇧↩ 줄 바꿈 · esc 취소", "↩ saves · ⇧↩ new line · esc cancels")).font(fs(.caption2)).foregroundStyle(.tertiary).lineLimit(1)
         Spacer()
         Button(L("취소", "Cancel"), action: cancel).keyboardShortcut(.cancelAction)
         Button(isNew ? L("추가", "Add") : L("저장", "Save"), action: submit).buttonStyle(.borderedProminent)
@@ -668,7 +669,7 @@ struct EventEditor: View {
         }
         HStack(alignment: .center, spacing: 8) {
           label(L("날짜", "Day"))
-          DatePicker("", selection: $date, displayedComponents: .date).labelsHidden().datePickerStyle(.field).environment(\.locale, dateFieldLocale()).fixedSize()
+          DayField(date: $date, submit: submit)
           Spacer(minLength: 0)
         }
       }

@@ -27,9 +27,26 @@ enum ProjectEditing: Equatable {
   case event(project: Int64, event: Int64?)
 }
 
+/** the form for a date to keep in mind: a new one, or one being changed */
+enum DateEditing: Equatable {
+  case add
+  case edit(Int64)
+}
+
 final class Model: ObservableObject {
   let todos: Todos
   let projects: Projects
+  let dates: KeyDates
+  /** the dates still to come or under way, the nearest first; shown in the window only */
+  @Published var upcomingDates: [KeyDate] = []
+  /** the ones that are over, the latest first */
+  @Published var pastDates: [KeyDate] = []
+  @Published var dateEditing: DateEditing?
+  /** the narrow window's list of dates shows all of them, not the nearest few */
+  @Published var allDatesOpen = false
+  @Published var pastDatesOpen = false
+  /** dates whose notes are shown */
+  @Published var openDateNotes: Set<Int64> = []
   /** which of the two lists the panel shows */
   @Published var tab: Tab = .today
   @Published var projectList: [Project] = []
@@ -115,6 +132,9 @@ final class Model: ObservableObject {
     self.todos = todos
     // a project's dates turn over when the list's day does
     projects = Projects(store: todos.store, today: { todos.today() })
+    dates = KeyDates(store: todos.store, today: { todos.today() })
+    upcomingDates = try dates.upcoming()
+    pastDates = try dates.past()
     projectList = try projects.list()
     projectKinds = try projects.kinds()
     projectTracks = try projects.tracks()
@@ -179,6 +199,9 @@ final class Model: ObservableObject {
       default: break
       }
       if let id = projectConfirmDelete, !pids.contains(id) { projectConfirmDelete = nil }
+      upcomingDates = try dates.upcoming()
+      pastDates = try dates.past()
+      if case .edit(let id) = dateEditing, !(upcomingDates + pastDates).contains(where: { $0.id == id }) { dateEditing = nil }
     }
     onChange?()
   }
@@ -198,6 +221,30 @@ final class Model: ObservableObject {
     confirmDelete = nil
     projectEditing = nil
     projectConfirmDelete = nil
+    dateEditing = nil
+  }
+
+  // ---- dates to keep in mind
+
+  /** Saves a new date (`d` nil) or a changed one. One that says nothing leaves the form open. */
+  func submitDate(_ d: KeyDate?, text: String, day: String, endDay: String?, notes: String) {
+    do {
+      if let d {
+        try dates.update(d.id, text: text, day: day, endDay: endDay ?? "", notes: notes)
+        // notes just written are in sight
+        if notes.trimmingCharacters(in: .whitespacesAndNewlines) != d.notes && !notes.isEmpty { openDateNotes.insert(d.id) }
+      } else {
+        let id = try dates.add(text: text, day: day, endDay: endDay, notes: notes)
+        if !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { openDateNotes.insert(id) }
+      }
+      dateEditing = nil
+    } catch { say(error.localizedDescription) }
+    refresh()
+  }
+
+  func deleteDate(_ d: KeyDate) {
+    attempt { try dates.delete(d.id) }
+    refresh()
   }
 
   // ---- projects
