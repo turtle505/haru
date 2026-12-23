@@ -45,6 +45,8 @@ final class Model: ObservableObject {
   @Published var dateKinds: [String] = []
   @Published var dateKindColors: [String: Int] = [:]
   @Published var dateEditing: DateEditing?
+  /** goes up with each date added, which makes the form for a new one again (empty, with the keyboard) */
+  @Published var dateRound = 0
   /** the narrow window's list of dates shows all of them, not the nearest few */
   @Published var allDatesOpen = false
   @Published var pastDatesOpen = false
@@ -233,7 +235,7 @@ final class Model: ObservableObject {
 
   // ---- dates to keep in mind
 
-  /** Saves a new date (`d` nil) or a changed one. One that says nothing leaves the form open. */
+  /** Saves a new date (`d` nil) or a changed one. One that says nothing leaves the form open, and so does a new one, for the next. */
   func submitDate(_ d: KeyDate?, text: String, day: String, endDay: String?, notes: String, kind: String, time: String) {
     do {
       if let d {
@@ -244,7 +246,8 @@ final class Model: ObservableObject {
         let id = try dates.add(text: text, day: day, endDay: endDay, notes: notes, kind: kind, time: time)
         if !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { openDateNotes.insert(id) }
       }
-      dateEditing = nil
+      // after a new one the form stays open, empty, for the next
+      if d == nil { dateRound += 1 } else { dateEditing = nil }
     } catch { say(error.localizedDescription) }
     refresh()
   }
@@ -360,7 +363,7 @@ final class Model: ObservableObject {
     guard case .add(let group, let parent) = editing else { return }
     let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     if text.isEmpty { return }
-    editing = nil
+    // the form stays open, for the next one
     if let parent { return apply(.add(text: text, parentId: parent)) }
     // a later day in view plans it for that day; an earlier one cannot take new items, so it goes on today's list
     let day = isFuture ? viewDay : nil

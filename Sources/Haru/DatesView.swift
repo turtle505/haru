@@ -73,6 +73,7 @@ struct DatesList: View {
       if m.dateEditing == .add {
         // on the day picked in the calendar, when it is one still to come
         DateEditor(nil, today: m.viewDay.flatMap { $0 > m.real.today ? $0 : nil } ?? m.real.today, kinds: m.dateKinds, colors: m.dateKindColors, save: { m.submitDate(nil, text: $0, day: $1, endDay: $2, notes: $3, kind: $4, time: $5) }, cancel: { m.dateEditing = nil })
+          .id(m.dateRound)
       }
       if m.upcomingDates.isEmpty && m.dateEditing != .add {
         Text(L("적어 둔 일정이 없습니다. ＋ 로 마감이나 발표 날을 적어 보세요.", "No dates yet. Put a deadline or a talk here with ＋."))
@@ -317,6 +318,6 @@ struct DateEditor: View {
       .padding(.horizontal, 10)
       .padding(.vertical, 7)
     }
-    .onAppear { focused = true }
+    .onAppear { focusSoon { focused = true } }
   }
 }

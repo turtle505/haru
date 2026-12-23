@@ -594,7 +594,7 @@ struct ProjectEditor: View {
       .padding(.horizontal, 10)
       .padding(.vertical, 7)
     }
-    .onAppear { focused = true }
+    .onAppear { focusSoon { focused = true } }
   }
 }
 
@@ -686,6 +686,6 @@ struct EventEditor: View {
       .padding(.horizontal, 10)
       .padding(.vertical, 7)
     }
-    .onAppear { focused = true }
+    .onAppear { focusSoon { focused = true } }
   }
 }

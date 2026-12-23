@@ -104,6 +104,12 @@ struct PickLine: View {
   }
 }
 
+/** Gives a form's field the keyboard once the form is in the window: asked for any sooner, it is sometimes not taken. */
+@MainActor func focusSoon(_ focus: @escaping @MainActor () -> Void) {
+  focus()
+  DispatchQueue.main.async { focus() }
+}
+
 /**
  * One line of text, as a card. `group` (non-nil) adds a row for the group: a field to type it in, and a toggle
  * that unfolds the open projects and the groups used lately as a list to pick from.
@@ -123,6 +129,8 @@ struct LineEditor: View {
   @State private var picking = LineEditor.picksOpen
   /** how the list of picks starts out; only the pictures change it */
   nonisolated(unsafe) static var picksOpen = false
+  /** goes up with each one added, which makes the text field again */
+  @State private var round = 0
 
   init(text: String = "", placeholder: String, group: String? = nil, known: [String] = [], projects: [String] = [], save: @escaping (String, String?) -> Void, cancel: @escaping () -> Void) {
     _text = State(initialValue: text)
@@ -136,7 +144,16 @@ struct LineEditor: View {
     self.cancel = cancel
   }
 
-  private func submit() { save(text, withGroup ? group : nil) }
+  private func submit() {
+    save(text, withGroup ? group : nil)
+    // a new one leaves the form open for the next, empty and with the keyboard (the field is made again, so a
+    // syllable still being composed does not come back into it)
+    if isNew && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      text = ""
+      round += 1
+      focusSoon { focused = true }
+    }
+  }
 
   private var buttons: some View {
     HStack(spacing: 8) {
@@ -164,6 +181,7 @@ struct LineEditor: View {
           .hint(placeholder, show: text.isEmpty, font: fs(.body))
           .focused($focused)
           .onSubmit(submit)
+          .id(round)
         // a form with nothing else in it keeps its buttons on the same line
         if !withGroup { buttons }
       }
@@ -226,7 +244,7 @@ struct LineEditor: View {
         .padding(.vertical, 7)
       }
     }
-    .onAppear { focused = true }
+    .onAppear { focusSoon { focused = true } }
   }
 }
 
@@ -275,7 +293,7 @@ struct NotesEditor: View {
       }
       .controlSize(.small)
     }
-    .onAppear { focused = true }
+    .onAppear { focusSoon { focused = true } }
   }
 }
 
