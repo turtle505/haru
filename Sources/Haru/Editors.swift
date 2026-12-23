@@ -365,6 +365,81 @@ struct DayField: View {
   }
 }
 
+/**
+ * A time of day typed as hour and minute, the same way as `DayField`; both parts empty is no time. `time` is
+ * "HH:MM" or "".
+ */
+struct TimeField: View {
+  @Binding var time: String
+  var submit: () -> Void = {}
+  @State private var h = ""
+  @State private var mi = ""
+  @State private var freshPart: TimePart?
+  @FocusState private var focus: TimePart?
+
+  private func load() {
+    let p = time.split(separator: ":").map(String.init)
+    h = p.count == 2 ? p[0] : ""
+    mi = p.count == 2 ? p[1] : ""
+  }
+
+  private func push() {
+    if let t = timeFromParts(h, mi), t != time { time = t }
+  }
+
+  private func part(_ p: TimePart, _ text: Binding<String>, hint: String) -> some View {
+    TextField("", text: text)
+      .textFieldStyle(.plain)
+      .multilineTextAlignment(.center)
+      .font(fs(.callout).monospacedDigit())
+      .hint(hint, show: text.wrappedValue.isEmpty, font: fs(.callout))
+      .frame(width: sz(19))
+      .focused($focus, equals: p)
+      .onChange(of: text.wrappedValue) { old, new in
+        let r = timePartTyped(p, was: old, now: new, fresh: freshPart == p)
+        if freshPart == p { freshPart = nil }
+        if r.text != new { text.wrappedValue = r.text }
+        push()
+        if r.done && focus == p && p == .hour { focus = .minute }
+      }
+      .onKeyPress(.delete, phases: .down) { _ in
+        guard text.wrappedValue.isEmpty, p == .minute else { return .ignored }
+        focus = .hour
+        return .handled
+      }
+      .onSubmit {
+        push()
+        submit()
+      }
+  }
+
+  var body: some View {
+    HStack(spacing: 1) {
+      part(.hour, $h, hint: "--")
+      Text(":").foregroundStyle(.tertiary)
+      part(.minute, $mi, hint: "--")
+    }
+    .font(fs(.callout).monospacedDigit())
+    .padding(.horizontal, 6)
+    .padding(.vertical, 4)
+    .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.10)))
+    .fixedSize()
+    .onAppear(perform: load)
+    .onChange(of: focus) { old, new in
+      if old != nil {
+        push()
+        load()
+      }
+      freshPart = new
+    }
+    .onChange(of: time) { _, _ in
+      // taken away from outside (the form's own button) while the keyboard may still be here
+      if timeFromParts(h, mi) != time && (focus == nil || time.isEmpty) { load() }
+    }
+    .help(L("24시간으로 적습니다 (예: 14:30). 비워 두면 시간 없는 일정", "On the 24-hour clock (14:30). Empty for a date with no time"))
+  }
+}
+
 /** The date an item is moved to (today or later). */
 struct DayEditor: View {
   @State var date: Date

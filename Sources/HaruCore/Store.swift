@@ -86,7 +86,7 @@ public final class Store {
       CREATE INDEX IF NOT EXISTS project_events_project ON project_events(projectId);
       CREATE TABLE IF NOT EXISTS key_dates (
         id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, day TEXT NOT NULL, endDay TEXT NOT NULL, color INTEGER NOT NULL DEFAULT 0,
-        createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, notes TEXT NOT NULL DEFAULT '');
+        createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, notes TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT '', time TEXT NOT NULL DEFAULT '');
       """)
     // a list from before items could be moved: they were in the order they were added
     let cols = try db.query("PRAGMA table_info(todos)").compactMap { $0["name"]?.text }
@@ -115,9 +115,12 @@ public final class Store {
       try db.exec("UPDATE projects SET status = 'writing' WHERE status = 'review'; PRAGMA user_version = 1;")
     }
     // dates from before one could carry notes: none has any
-    if !(try db.query("PRAGMA table_info(key_dates)").contains { $0["name"]?.text == "notes" }) {
-      try db.exec("ALTER TABLE key_dates ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
-    }
+    let dcols = try db.query("PRAGMA table_info(key_dates)").compactMap { $0["name"]?.text }
+    if !dcols.contains("notes") { try db.exec("ALTER TABLE key_dates ADD COLUMN notes TEXT NOT NULL DEFAULT ''") }
+    // nor a kind: none has one (the `color` column is from then, when each date had a colour of its own; it is no longer read)
+    if !dcols.contains("kind") { try db.exec("ALTER TABLE key_dates ADD COLUMN kind TEXT NOT NULL DEFAULT ''") }
+    // nor a time of day
+    if !dcols.contains("time") { try db.exec("ALTER TABLE key_dates ADD COLUMN time TEXT NOT NULL DEFAULT ''") }
     if !cols.contains("must") { try db.exec("ALTER TABLE todos ADD COLUMN must INTEGER NOT NULL DEFAULT 0") }
   }
 

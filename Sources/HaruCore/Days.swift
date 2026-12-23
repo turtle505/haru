@@ -150,6 +150,41 @@ public func dayPartTyped(_ part: DayPart, was old: String, now new: String, fres
   }
 }
 
+// ---- and a time of day, as hour and minute
+
+public enum TimePart: Hashable { case hour, minute }
+
+/** The same for the two parts of a time: an hour is finished at two digits or at one from 3, a minute at two or at one from 6. */
+public func timePartTyped(_ part: TimePart, was old: String, now new: String, fresh: Bool) -> (text: String, done: Bool) {
+  let isDigit: (Character) -> Bool = { ("0"..."9").contains($0) }
+  var digits = String(new.filter(isDigit))
+  if fresh, !old.isEmpty, digits.count == old.count + 1, digits.hasPrefix(old) { digits = String(digits.suffix(1)) }
+  let separated = !digits.isEmpty && new.last.map { !isDigit($0) } == true
+  let top = part == .hour ? 23 : 59, firstOfTwo = part == .hour ? 2 : 5
+  digits = String(digits.prefix(2))
+  if let n = Int(digits), n > top { digits = String(top) }
+  let one = digits.count == 1 ? Int(digits) ?? 0 : 0
+  return (digits, digits.count == 2 || one > firstOfTwo || separated)
+}
+
+/** "HH:MM" from two typed parts (no minute is the full hour), "" when both are empty, nil when they make no time. */
+public func timeFromParts(_ hour: String, _ minute: String) -> String? {
+  if hour.isEmpty && minute.isEmpty { return "" }
+  guard let h = Int(hour), (0...23).contains(h) else { return nil }
+  let m = minute.isEmpty ? 0 : Int(minute) ?? -1
+  guard (0...59).contains(m) else { return nil }
+  return String(format: "%02d:%02d", h, m)
+}
+
+/** "9:5" or "09:05" as "09:05"; "" stays ""; nil for what is no time of day. */
+public func cleanTime(_ s: String) -> String? {
+  let t = s.trimmingCharacters(in: .whitespaces)
+  if t.isEmpty { return "" }
+  let parts = t.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+  guard parts.count == 2, !parts[0].isEmpty, parts.allSatisfy({ $0.count <= 2 && $0.allSatisfy { ("0"..."9").contains($0) } }) else { return nil }
+  return timeFromParts(parts[0], parts[1])
+}
+
 /** The day three typed parts make, a day past the month's end taken as its last one; nil while they make none. */
 public func dayFromParts(_ year: String, _ month: String, _ day: String) -> String? {
   guard year.count == 4, let y = Int(year), y > 0, let m = Int(month), (1...12).contains(m), let d = Int(day), d >= 1 else { return nil }

@@ -599,8 +599,6 @@ it("keeps dates to keep in mind, the nearest first, and drops one the day after 
   expect(countdown(all[0], today: day), .today)
   expect(try cd(talk), .ahead(12))
   expect(try cd(conf), .ahead(20))
-  // each takes a colour the others to come do not have
-  expect(Set(all.map { $0.color }).count, 4)
   // a date of several days is under way from its first day to its last, and past the day after
   day = "2027-01-13"
   expect(try cd(conf), .running(day: 2, of: 3))
@@ -624,6 +622,65 @@ it("keeps dates to keep in mind, the nearest first, and drops one the day after 
   expect(try k.list().first { $0.id == n }?.notes, "Room 301\nBring the slides")
   try k.update(n, notes: "")
   expect(try k.list().first { $0.id == n }?.notes, "")
+}
+
+it("gives a date a time of day, and orders a day's dates by it") {
+  let s = try setup()
+  let k = KeyDates(store: s.store, today: { "2026-12-23" })
+  let late = try k.add(text: "Seminar", day: "2027-01-04", time: "16:30")
+  try k.add(text: "Stand-up", day: "2027-01-04", time: "9:5")
+  try k.add(text: "Abstract due", day: "2027-01-04")
+  // none first, then by the clock; a time is kept as HH:MM
+  expect(try k.list().map { "\($0.text) \($0.time)" }, ["Abstract due ", "Stand-up 09:05", "Seminar 16:30"])
+  try k.update(late, text: "Colloquium")
+  expect(try k.list().last?.time, "16:30")
+  try k.update(late, time: "")
+  expect(try k.list().first { $0.id == late }?.time, "")
+  expectThrows { try k.add(text: "Never", day: "2027-01-04", time: "25:00") }
+  expectThrows { try k.update(late, time: "noon") }
+  // typing one: the hour moves on at two digits or at one that cannot start two
+  func typed(_ p: TimePart, _ old: String, _ new: String, fresh: Bool = false) -> String { let r = timePartTyped(p, was: old, now: new, fresh: fresh); return "\(r.text)\(r.done ? ">" : "")" }
+  expect(typed(.hour, "", "1"), "1")
+  expect(typed(.hour, "1", "14"), "14>")
+  expect(typed(.hour, "", "9"), "9>")
+  expect(typed(.hour, "2", "27"), "23>")
+  expect(typed(.hour, "", "0"), "0")
+  expect(typed(.hour, "", "9:"), "9>")
+  expect(typed(.minute, "", "3"), "3")
+  expect(typed(.minute, "3", "30"), "30>")
+  expect(typed(.minute, "30", "304", fresh: true), "4")
+  expect(timeFromParts("14", "30"), "14:30")
+  expect(timeFromParts("9", ""), "09:00")
+  expect(timeFromParts("", ""), "")
+  expect(timeFromParts("", "30"), nil)
+}
+
+it("colours a date by its kind, a colour the kind keeps for good") {
+  let s = try setup()
+  let k = KeyDates(store: s.store, today: { "2026-12-23" })
+  let a = try k.add(text: "Abstract due", day: "2027-01-04", kind: "Deadline")
+  let b = try k.add(text: "Spring meeting", day: "2027-01-12", endDay: "2027-01-14", kind: "Conference")
+  try k.add(text: "Camera-ready", day: "2027-02-01", kind: " deadline ")
+  let plain = try k.add(text: "Dentist", day: "2027-01-05")
+  func of(_ id: Int64) throws -> KeyDate { try k.list().first { $0.id == id }! }
+  // the same kind in other capitals is the one already there, and has its colour; another kind has another
+  expect(try k.list().map { $0.kind }, ["Deadline", "", "Conference", "Deadline"])
+  expect(try k.list().filter { $0.kind == "Deadline" }.map { $0.color }, [0, 0])
+  expect(try of(b).color, 1)
+  // none without a kind
+  expect(try of(plain).color, nil)
+  // the kind used most first
+  expect(try k.kinds(), ["Deadline", "Conference"])
+  // a kind keeps its colour when the dates that had it are gone, and a new kind does not take it
+  try k.update(a, kind: "Meeting")
+  expect(try of(a).color, 2)
+  try k.update(b, kind: "")
+  expect(try of(b).color, nil)
+  try k.update(plain, kind: "conference")
+  expect(try of(plain).color, 1)
+  // a change that does not name the kind leaves it
+  try k.update(a, text: "Group meeting")
+  expect(try of(a).kind, "Meeting")
 }
 
 it("draws dates that share a day on different lines of the calendar") {
@@ -752,7 +809,7 @@ it("opens a list made before there were projects, or before they had kinds") {
   // and dates from before they had notes
   try store.db.exec("DROP TABLE key_dates; CREATE TABLE key_dates (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, day TEXT NOT NULL, endDay TEXT NOT NULL, color INTEGER NOT NULL DEFAULT 0, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL); INSERT INTO key_dates (text, day, endDay, createdAt, updatedAt) VALUES ('Old date', '2027-01-04', '2027-01-04', 1, 1);")
   let dates = KeyDates(store: try Store(path: file))
-  expect(try dates.list().map { "\($0.text)|\($0.notes)" }, ["Old date|"])
+  expect(try dates.list().map { "\($0.text)|\($0.notes)|\($0.kind)|\($0.color ?? -1)" }, ["Old date|||-1"])
   try dates.update(try dates.list()[0].id, notes: "Kept")
   expect(try dates.list()[0].notes, "Kept")
 }

@@ -42,7 +42,7 @@ struct CalendarView: View {
   private func piece(_ d: KeyDate, day: String, week: [String]) -> BarPiece {
     let from = max(d.day, week[0]), to = min(d.endDay, week[week.count - 1])
     let span = carryDays(from, to) + 1
-    return BarPiece(color: kindColors[d.color % kindColors.count], starts: d.day == day, ends: d.endDay == day,
+    return BarPiece(color: dateColor(d.color), starts: d.day == day, ends: d.endDay == day,
                     label: day == from ? d.text : nil, span: span)
   }
 
@@ -54,7 +54,7 @@ struct CalendarView: View {
     }
     let more = on.contains { (lanes[$0.id] ?? 0) >= 3 }
     return DayCell(day: day, inMonth: monthOf(day) == month, isToday: day == today, isSelected: day == selected, past: day < today, count: m.monthData[day],
-                   bars: bars, more: more, names: on.map { $0.text }.joined(separator: "\n"), column: week.firstIndex(of: day) ?? 0) { m.pick(day) }
+                   bars: bars, more: more, names: on.map { $0.time.isEmpty ? $0.text : "\($0.time) \($0.text)" }.joined(separator: "\n"), column: week.firstIndex(of: day) ?? 0) { m.pick(day) }
   }
 
   private var weekdays: [String] {

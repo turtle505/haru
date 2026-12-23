@@ -41,6 +41,9 @@ final class Model: ObservableObject {
   @Published var upcomingDates: [KeyDate] = []
   /** the ones that are over, the latest first */
   @Published var pastDates: [KeyDate] = []
+  /** the kinds dates have been given, the one used most first, and each one's place in the palette (by its name in lower case) */
+  @Published var dateKinds: [String] = []
+  @Published var dateKindColors: [String: Int] = [:]
   @Published var dateEditing: DateEditing?
   /** the narrow window's list of dates shows all of them, not the nearest few */
   @Published var allDatesOpen = false
@@ -135,6 +138,8 @@ final class Model: ObservableObject {
     dates = KeyDates(store: todos.store, today: { todos.today() })
     upcomingDates = try dates.upcoming()
     pastDates = try dates.past()
+    dateKinds = try dates.kinds()
+    dateKindColors = try dates.kindColors()
     projectList = try projects.list()
     projectKinds = try projects.kinds()
     projectTracks = try projects.tracks()
@@ -201,6 +206,8 @@ final class Model: ObservableObject {
       if let id = projectConfirmDelete, !pids.contains(id) { projectConfirmDelete = nil }
       upcomingDates = try dates.upcoming()
       pastDates = try dates.past()
+      dateKinds = try dates.kinds()
+      dateKindColors = try dates.kindColors()
       if case .edit(let id) = dateEditing, !(upcomingDates + pastDates).contains(where: { $0.id == id }) { dateEditing = nil }
     }
     onChange?()
@@ -227,14 +234,14 @@ final class Model: ObservableObject {
   // ---- dates to keep in mind
 
   /** Saves a new date (`d` nil) or a changed one. One that says nothing leaves the form open. */
-  func submitDate(_ d: KeyDate?, text: String, day: String, endDay: String?, notes: String) {
+  func submitDate(_ d: KeyDate?, text: String, day: String, endDay: String?, notes: String, kind: String, time: String) {
     do {
       if let d {
-        try dates.update(d.id, text: text, day: day, endDay: endDay ?? "", notes: notes)
+        try dates.update(d.id, text: text, day: day, endDay: endDay ?? "", notes: notes, kind: kind, time: time)
         // notes just written are in sight
         if notes.trimmingCharacters(in: .whitespacesAndNewlines) != d.notes && !notes.isEmpty { openDateNotes.insert(d.id) }
       } else {
-        let id = try dates.add(text: text, day: day, endDay: endDay, notes: notes)
+        let id = try dates.add(text: text, day: day, endDay: endDay, notes: notes, kind: kind, time: time)
         if !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { openDateNotes.insert(id) }
       }
       dateEditing = nil
