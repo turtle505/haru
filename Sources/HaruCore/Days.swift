@@ -127,8 +127,9 @@ public enum DayPart: Hashable { case year, month, day }
 
 /**
  * What a part of a date field holds after a keystroke, and whether it is finished, so that the next part takes the
- * keyboard: a year at four digits, a month or a day at two, or at one that cannot be the first of two (a month
- * from 2, a day from 4). A separator typed after a digit finishes the part too. `fresh` is the first keystroke
+ * keyboard: a year at four digits, or at two that do not start a whole year (anything but "19" and "20": "27"
+ * is 2027, written out), a month or a day at two, or at one that cannot be the first of two (a month from 2, a
+ * day from 4). A separator typed after a digit finishes the part too. `fresh` is the first keystroke
  * since the part took the keyboard: a digit typed then replaces what was there, not adds to it.
  */
 public func dayPartTyped(_ part: DayPart, was old: String, now new: String, fresh: Bool) -> (text: String, done: Bool) {
@@ -139,6 +140,10 @@ public func dayPartTyped(_ part: DayPart, was old: String, now new: String, fres
   switch part {
   case .year:
     digits = String(digits.prefix(4))
+    // the last two digits are enough: the century is this one
+    if digits.count <= 2, separated || (digits.count == 2 && digits != "19" && digits != "20") {
+      digits = String(format: "%04d", 2000 + (Int(digits) ?? 0))
+    }
     return (digits, digits.count == 4 || separated)
   case .month, .day:
     let top = part == .month ? 12 : 31, firstOfTwo = part == .month ? 1 : 3
@@ -187,6 +192,8 @@ public func cleanTime(_ s: String) -> String? {
 
 /** The day three typed parts make, a day past the month's end taken as its last one; nil while they make none. */
 public func dayFromParts(_ year: String, _ month: String, _ day: String) -> String? {
+  // a year left at one or two digits ("20", walked away from) is of this century
+  let year = (1...2).contains(year.count) && Int(year) != nil ? String(2000 + (Int(year) ?? 0)) : year
   guard year.count == 4, let y = Int(year), y > 0, let m = Int(month), (1...12).contains(m), let d = Int(day), d >= 1 else { return nil }
   let ym = String(format: "%04d-%02d", y, m)
   let last = Int(shiftDay(shiftMonth(ym, 1) + "-01", -1).suffix(2)) ?? 28

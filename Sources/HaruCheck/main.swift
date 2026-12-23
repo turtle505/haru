@@ -695,6 +695,13 @@ it("moves on through a date field as its parts fill up") {
   // a year is done at four digits
   expect(typed(.year, "202", "2027"), "2027>")
   expect(typed(.year, "20", "202"), "202")
+  // or at its last two, which are of this century; "20" and "19" wait, as they may start a whole year
+  expect(typed(.year, "2", "27"), "2027>")
+  expect(typed(.year, "0", "05"), "2005>")
+  expect(typed(.year, "2", "20"), "20")
+  expect(typed(.year, "1", "19"), "19")
+  expect(typed(.year, "20", "20."), "2020>")
+  expect(typed(.year, "2026", "20262", fresh: true), "2")
   // a month at two, or at one that cannot start a two-digit month
   expect(typed(.month, "", "1"), "1")
   expect(typed(.month, "1", "12"), "12>")
@@ -717,6 +724,7 @@ it("moves on through a date field as its parts fill up") {
   expect(dayFromParts("2027", "2", "31"), "2027-02-28")
   expect(dayFromParts("2028", "2", "31"), "2028-02-29")
   expect(dayFromParts("202", "2", "3"), nil)
+  expect(dayFromParts("20", "2", "3"), "2020-02-03")
   expect(dayFromParts("2027", "", "3"), nil)
   expect(dayFromParts("2027", "13", "3"), nil)
   expect(dayFromParts("2027", "1", "0"), nil)
