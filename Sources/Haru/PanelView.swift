@@ -206,11 +206,13 @@ private struct GroupView: View {
         LineEditor(text: group.name, placeholder: L("묶음 이름", "Group name"), save: { text, _ in m.submitGroupName(group.name, to: text) }, cancel: { m.editing = nil })
       } else {
       HStack(spacing: 6) {
-        Text(group.name.isEmpty ? L("할 일", "To-dos") : group.name).font(fs(.subheadline).weight(.semibold))
+        Text(group.name.isEmpty ? L("할 일", "To-dos") : group.name).font(fs(.body).weight(.bold))
           .onTapGesture(count: 2) { if !group.name.isEmpty { m.editing = .group(group.name) } }
           .help(group.name.isEmpty ? "" : L("더블클릭해서 이름 바꾸기", "Double-click to rename"))
         Text("\(t.done)/\(t.total)").font(fs(.caption).monospacedDigit()).foregroundStyle(.secondary)
-        Spacer()
+        // a hairline out to the edge: the heading reads as the start of a section, not as one more item, and
+        // stays quiet beside a must's colour
+        Rectangle().fill(Color.secondary.opacity(0.22)).frame(height: 1).frame(maxWidth: .infinity)
         if !group.name.isEmpty {
           Button { m.editing = .group(group.name) } label: { Image(systemName: "pencil") }
             .buttonStyle(.borderless)
@@ -238,6 +240,7 @@ private struct GroupView: View {
           .font(fs(.caption))
           .help(L("이 묶음에 추가", "Add to this group"))
       }
+      .padding(.top, 3)
       .contentShape(Rectangle())
       .onHover { hover = $0 }
       .contextMenu {
