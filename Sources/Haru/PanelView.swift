@@ -348,7 +348,8 @@ private struct ItemRow: View {
     HStack(alignment: .firstTextBaseline, spacing: 6) {
       Button { m.apply(.toggle(id: it.id)) } label: {
         Image(systemName: it.done ? "checkmark.square.fill" : "square")
-          .foregroundStyle(it.done ? Color.accentColor : Color.secondary)
+          .foregroundStyle(it.done ? Color.accentColor : it.must ? mustColor : Color.secondary)
+          .fontWeight(it.must && !it.done ? .semibold : .regular)
           .frame(width: sz(16))
       }
       .buttonStyle(.plain)
@@ -356,7 +357,7 @@ private struct ItemRow: View {
       Text(inline(it.text))
         .fontWeight(it.must && !it.done ? .semibold : .regular)
         .strikethrough(it.done)
-        .foregroundStyle(it.done ? Color.secondary : Color.primary)
+        .foregroundStyle(it.done ? Color.secondary : it.must ? mustColor : Color.primary)
         .fixedSize(horizontal: false, vertical: true)
         .onTapGesture(count: 2) { m.editing = .edit(it.id) }
         .help(L("더블클릭해서 수정", "Double-click to edit"))
@@ -375,13 +376,13 @@ private struct ItemRow: View {
         .help(L("메모 보기/접기", "Show or hide the notes"))
       }
       Spacer(minLength: 4)
-      // the must mark: always in sight on a marked row (that is where it is turned off), else on hover
+      // the must mark: only while the pointer is on the row (a must already shows in its text and its bar)
       Button { m.apply(.edit(id: it.id, must: !it.must)) } label: {
         Image(systemName: it.must ? "exclamationmark.circle.fill" : "exclamationmark.circle")
           .foregroundStyle(it.must ? mustColor.opacity(it.done ? 0.45 : 1) : Color.secondary)
       }
       .buttonStyle(.plain)
-      .opacity(it.must || hover ? 1 : 0)
+      .opacity(hover ? 1 : 0)
       .help(it.must ? L("꼭 해야 할 일 표시 해제", "Unmark as a must") : L("꼭 해야 할 일로 표시", "Mark as a must"))
       Menu { actions } label: { Image(systemName: "ellipsis").frame(width: 16, height: 14) }
         .menuStyle(.borderlessButton)
@@ -391,12 +392,8 @@ private struct ItemRow: View {
     }
     .contentShape(Rectangle())
     .padding(.vertical, 2)
-    // a must: a tinted row with a bar down its left edge; once done only a faint bar is left
-    .background {
-      if it.must {
-        RoundedRectangle(cornerRadius: 4).fill(mustColor.opacity(it.done ? 0 : 0.13)).padding(.horizontal, -5)
-      }
-    }
+    // a must: its text, box and mark in the must colour, heavier type, and a bar down the left edge (the colour is
+    // in the line itself, not a band behind it, which read as a highlighter); once done only a faint bar is left
     .overlay(alignment: .leading) {
       if it.must {
         Capsule().fill(mustColor.opacity(it.done ? 0.35 : 1)).frame(width: 3).offset(x: -8)

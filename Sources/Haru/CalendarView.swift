@@ -160,7 +160,10 @@ private struct DayCell: View {
       VStack(spacing: 0) {
         Text(String(Int(day.suffix(2)) ?? 0))
           .font(fs(.caption).weight(isToday ? .bold : .regular))
-          .foregroundStyle(isToday ? Color.accentColor : (past ? Color.secondary : Color.primary))
+          .foregroundStyle(isToday ? Color.white : (past ? Color.secondary : Color.primary))
+          // a disc behind the number and nothing round the cell: filled for today, faint for another day picked
+          .frame(minWidth: sz(18), minHeight: sz(18))
+          .background { if isToday { Circle().fill(Color.accentColor) } else if isSelected { Circle().fill(Color.accentColor.opacity(0.22)) } }
           .opacity(inMonth ? 1 : 0.35)
           .overlay(alignment: .trailing) {
             if more { Text("+").font(.system(size: sz(8), weight: .bold)).foregroundStyle(.secondary).fixedSize().offset(x: sz(9)) }
@@ -176,9 +179,9 @@ private struct DayCell: View {
         // planned (a day to come) or finished (a day gone by)
         Group {
           if let c = count, c.planned > 0 {
-            Text("\(c.planned)").foregroundStyle(Color.orange).help(L("예정 \(c.planned)개", "\(c.planned) planned"))
+            Text("\(c.planned)").foregroundStyle(Color.secondary).help(L("예정 \(c.planned)개", "\(c.planned) planned"))
           } else if let c = count, c.done > 0 {
-            Text("✓\(c.done)").foregroundStyle(Color.green).help(L("완료 \(c.done)개", "\(c.done) finished"))
+            Text("✓\(c.done)").foregroundStyle(Color.secondary.opacity(0.75)).help(L("완료 \(c.done)개", "\(c.done) finished"))
           } else {
             Text(" ")
           }
@@ -189,8 +192,6 @@ private struct DayCell: View {
       // room under a week that has bars, so its counts are not read as the next week's
       .padding(.bottom, bars?.isEmpty == false ? 5 : 0)
       .frame(maxWidth: .infinity, minHeight: sz(30))
-      .background(RoundedRectangle(cornerRadius: 5).fill(isSelected ? Color.accentColor.opacity(0.22) : Color.clear))
-      .overlay(RoundedRectangle(cornerRadius: 5).stroke(isToday ? Color.accentColor.opacity(0.6) : Color.clear))
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

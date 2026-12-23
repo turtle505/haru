@@ -83,7 +83,7 @@ struct CarryBadge: View {
   var body: some View {
     Text("↻\(it.carry)")
       .font(fs(.caption2).weight(.medium))
-      .foregroundStyle(it.carry >= 3 && !it.done ? Color.red : Color.secondary)
+      .foregroundStyle(it.carry >= 3 && !it.done ? mustColor : Color.secondary)
       .help(L("\(it.carry)일째 (\(it.createdDay)에 추가)", "Day \(it.carry) (added \(it.createdDay))"))
   }
 }

@@ -110,6 +110,8 @@ A checklist icon appears in the menu bar. If it does not, the menu bar is probab
 
 A deadline, a defence, a conference: things that happen on a day whether or not anything is ticked off. They show in the window only (**⋯ → Open in a window**); the menu bar panel stays a list of to-dos.
 
+<p align="center"><img src="docs/dates.png" alt="The window, wide: the calendar with a named bar under each date's days, the to-dos below it, and on the right the dates coming up with D-1, D-5 and so on, each in the colour of its kind" width="560"></p>
+
 | Action | How |
 |---|---|
 | Add a date | **＋** beside **Coming up**: what it is and its day (the day picked in the calendar, when that is a later one). **Kind** is a tag in your own words (say `Conference`, `Deadline`, `Meeting`; the ones already used are shown to click) and gives the date its colour. **Time** is optional, on the 24-hour clock (`14:30`); it shows after the day, and a day's dates are in the order of their times. **A last day** makes it run over several days, and **Notes** takes a few lines (where, what to bring); a date with notes has a note button on its line that shows or hides them |

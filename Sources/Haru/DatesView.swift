@@ -13,9 +13,19 @@ func countdownLabel(_ c: Countdown) -> (text: String, color: Color) {
   }
 }
 
+/**
+ * The palette of the dates' kinds: six hues of about the same strength that sit together in the calendar, none
+ * of them taken for the orange and red of a D-day that is near, or of a must.
+ * (blue, rose, violet, green, slate, taupe)
+ */
+let dateColors: [Color] = [
+  Color(red: 0.30, green: 0.50, blue: 0.84), Color(red: 0.84, green: 0.44, blue: 0.60), Color(red: 0.55, green: 0.46, blue: 0.83),
+  Color(red: 0.30, green: 0.63, blue: 0.40), Color(red: 0.42, green: 0.51, blue: 0.62), Color(red: 0.62, green: 0.50, blue: 0.44),
+]
+
 /** The colour of a date's kind (a place in the palette), or grey for a date with none. */
 func dateColor(_ index: Int?) -> Color {
-  index.map { kindColors[$0 % kindColors.count] } ?? Color(white: 0.56)
+  index.map { dateColors[$0 % dateColors.count] } ?? Color(white: 0.56)
 }
 
 /** "1. 4. (월)" for one day, "1. 12. ~ 1. 14." for several; its time of day after its (first) day. */
@@ -105,13 +115,13 @@ struct DatesList: View {
             Text(inline(d.text)).foregroundStyle(over ? Color.secondary : Color.primary).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 5) {
               Text(dateSpanLabel(d)).font(fs(.caption).monospacedDigit()).foregroundStyle(.secondary)
-              if !d.kind.isEmpty { Text(d.kind).font(fs(.caption).weight(.medium)).foregroundStyle(dateColor(d.color)) }
+              if !d.kind.isEmpty { Text("· " + d.kind).font(fs(.caption)).foregroundStyle(.secondary) }
             }
           }
         } else {
           Text(inline(d.text)).foregroundStyle(over ? Color.secondary : Color.primary).lineLimit(1).truncationMode(.tail)
           Text(dateSpanLabel(d)).font(fs(.caption).monospacedDigit()).foregroundStyle(.secondary).fixedSize()
-          if !d.kind.isEmpty { Text(d.kind).font(fs(.caption).weight(.medium)).foregroundStyle(dateColor(d.color)).fixedSize() }
+          if !d.kind.isEmpty { Text("· " + d.kind).font(fs(.caption)).foregroundStyle(.secondary).fixedSize() }
         }
         if !d.notes.isEmpty {
           Button {
@@ -223,9 +233,13 @@ struct DateEditor: View {
               let on = k.lowercased() == kind.trimmingCharacters(in: .whitespaces).lowercased()
               let c = dateColor(colors[k.lowercased()])
               Button { kind = on ? "" : k } label: {
-                Text(k).font(fs(.caption2).weight(.medium)).foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 1.5)
-                  .background(Capsule().fill(c))
-                  .opacity(on || kind.isEmpty ? 1 : 0.45)
+                HStack(spacing: 4) {
+                  Circle().fill(c).frame(width: sz(6), height: sz(6))
+                  Text(k).font(fs(.caption2).weight(.medium)).foregroundStyle(Color.primary.opacity(0.85))
+                }
+                .padding(.horizontal, 6).padding(.vertical, 1.5)
+                .background(Capsule().fill(c.opacity(0.24)))
+                .opacity(on || kind.isEmpty ? 1 : 0.45)
               }
               .buttonStyle(.plain)
             }

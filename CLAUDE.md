@@ -39,4 +39,4 @@ This Mac has Command Line Tools only, no Xcode: `swift test` does not work (no X
 - Every string a person reads goes through `L(ko, en)` at use time, whole sentences. Dates are formatted with `displayLocale()`.
 - Every date the list uses goes through `Todos.today()` (the day starts at `dayStartHour`, default 4); `doneAt` stays the real time.
 - Fonts and text-bound lengths in the panel go through `fs(.style)` / `sz(n)` (`TextSize.swift`), never `.font(.caption)` directly, or the text-size setting skips them.
-- Two-space indent. Commit subjects short, imperative, sentence-case. README.md and README.ko.md are kept in step. Their pictures in `docs/` are drawn with `Haru snapshot` (and `Haru icon`) from a made-up list through `HARU_DB`, never from the real one; redraw them when the panel's look changes.
+- Two-space indent. Commit subjects short, imperative, sentence-case. README.md and README.ko.md are kept in step. Their pictures in `docs/` are drawn with `Haru snapshot` (and `Haru icon`; `dates.png` is `snapshot … window width=760`) from a made-up list through `HARU_DB`, never from the real one; redraw them when the panel's look changes.
