@@ -162,7 +162,7 @@ struct PanelView: View {
       .onPreferenceChange(FramesKey.self) { m.frames = $0 }
       .overlay(alignment: .topLeading) {
         if let y = m.dropY {
-          Capsule().fill(Color.accentColor).frame(height: 2).padding(.horizontal, 10).offset(y: y - 1).allowsHitTesting(false)
+          Capsule().fill(accent).frame(height: 2).padding(.horizontal, 10).offset(y: y - 1).allowsHitTesting(false)
         }
       }
       .onDrop(of: [.plainText], delegate: ListDrop(m: m))
@@ -348,7 +348,7 @@ private struct ItemRow: View {
     HStack(alignment: .firstTextBaseline, spacing: 6) {
       Button { m.apply(.toggle(id: it.id)) } label: {
         Image(systemName: it.done ? "checkmark.square.fill" : "square")
-          .foregroundStyle(it.done ? Color.accentColor : it.must ? mustColor : Color.secondary)
+          .foregroundStyle(it.done ? accent : it.must ? mustColor : Color.secondary)
           .fontWeight(it.must && !it.done ? .semibold : .regular)
           .frame(width: sz(16))
       }

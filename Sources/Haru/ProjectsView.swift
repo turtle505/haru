@@ -36,7 +36,7 @@ func statusColor(_ s: ProjectStatus) -> Color {
   case .waiting: return Color(red: 0.44, green: 0.53, blue: 0.64)
   case .planned: return .secondary
   case .hold: return Color(red: 0.92, green: 0.60, blue: 0.16)
-  case .completed: return .accentColor
+  case .completed: return accent
   case .dropped: return .secondary
   }
 }
@@ -134,7 +134,7 @@ struct ProjectsView: View {
       .onPreferenceChange(FramesKey.self) { m.frames = $0 }
       .overlay(alignment: .topLeading) {
         if let y = m.dropY {
-          Capsule().fill(Color.accentColor).frame(height: 2).padding(.horizontal, 10).offset(y: y - 1).allowsHitTesting(false)
+          Capsule().fill(accent).frame(height: 2).padding(.horizontal, 10).offset(y: y - 1).allowsHitTesting(false)
         }
       }
       .onDrop(of: [.plainText], delegate: ListDrop(m: m))
@@ -658,8 +658,8 @@ struct EventEditor: View {
             ForEach(kinds, id: \.self) { k in
               let on = k.lowercased() == kind.trimmingCharacters(in: .whitespaces).lowercased()
               Button { kind = on ? "" : k } label: {
-                Text(k).font(fs(.caption2).weight(.medium)).foregroundStyle(on ? Color.accentColor : Color.secondary).padding(.horizontal, 5).padding(.vertical, 1)
-                  .background(Capsule().fill((on ? Color.accentColor : Color.secondary).opacity(0.16)))
+                Text(k).font(fs(.caption2).weight(.medium)).foregroundStyle(on ? accent : Color.secondary).padding(.horizontal, 5).padding(.vertical, 1)
+                  .background(Capsule().fill((on ? accent : Color.secondary).opacity(0.16)))
               }
               .buttonStyle(.plain)
             }

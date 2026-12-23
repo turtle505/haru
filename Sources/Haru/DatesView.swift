@@ -14,13 +14,13 @@ func countdownLabel(_ c: Countdown) -> (text: String, color: Color) {
 }
 
 /**
- * The palette of the dates' kinds: six hues of about the same strength that sit together in the calendar, none
- * of them taken for the orange and red of a D-day that is near, or of a must.
- * (blue, rose, violet, green, slate, taupe)
+ * The palette of the dates' kinds: one family, from blue to violet with two slates, so that a month with several
+ * kinds reads as one calendar and not as a box of crayons; none is near the orange and red of a D-day or a must.
+ * (blue, violet, slate, sky, indigo, mauve grey)
  */
 let dateColors: [Color] = [
-  Color(red: 0.30, green: 0.50, blue: 0.84), Color(red: 0.84, green: 0.44, blue: 0.60), Color(red: 0.55, green: 0.46, blue: 0.83),
-  Color(red: 0.30, green: 0.63, blue: 0.40), Color(red: 0.42, green: 0.51, blue: 0.62), Color(red: 0.62, green: 0.50, blue: 0.44),
+  Color(red: 0.40, green: 0.53, blue: 0.76), Color(red: 0.55, green: 0.46, blue: 0.83), Color(red: 0.42, green: 0.51, blue: 0.62),
+  Color(red: 0.33, green: 0.62, blue: 0.84), Color(red: 0.36, green: 0.38, blue: 0.70), Color(red: 0.58, green: 0.54, blue: 0.70),
 ]
 
 /** The colour of a date's kind (a place in the palette), or grey for a date with none. */
@@ -145,7 +145,7 @@ struct DatesList: View {
       }
       .padding(.horizontal, 4)
       .padding(.vertical, 2)
-      .background(RoundedRectangle(cornerRadius: 5).fill(Color.accentColor.opacity(picked ? 0.14 : 0)))
+      .background(RoundedRectangle(cornerRadius: 5).fill(accent.opacity(picked ? 0.14 : 0)))
       .padding(.horizontal, -4)
       .contentShape(Rectangle())
       .onTapGesture(count: 2) { m.dateEditing = .edit(d.id) }

@@ -26,6 +26,12 @@ func fs(_ style: TextStyle) -> Font {
 /** A length that grows with the text (a checkbox's width, an indent). */
 func sz(_ n: CGFloat) -> CGFloat { (n * textScale).rounded() }
 
+/**
+ * the app's own blue for today, the day picked and a ticked box: quieter than the system accent, which shouts
+ * beside the dates' muted colours
+ */
+let accent = Color(red: 0.31, green: 0.49, blue: 0.80)
+
 /** the colour of a to-do marked as a must: an orange red that reads on a light and on a dark window */
 let mustColor = Color(red: 0.93, green: 0.34, blue: 0.18)
 

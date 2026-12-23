@@ -92,7 +92,7 @@ struct PickLine: View {
         Image(systemName: icon).font(fs(.caption)).foregroundStyle(.secondary).frame(width: sz(16))
         Text(label).font(fs(.callout)).lineLimit(1)
         Spacer(minLength: 4)
-        if on { Image(systemName: "checkmark").font(fs(.caption).weight(.semibold)).foregroundStyle(Color.accentColor) }
+        if on { Image(systemName: "checkmark").font(fs(.caption).weight(.semibold)).foregroundStyle(accent) }
       }
       .padding(.horizontal, 6)
       .padding(.vertical, 4)

@@ -13,10 +13,10 @@ struct TodayButton: View {
         Image(systemName: "arrow.uturn.backward").font(fs(.caption2).weight(.semibold))
         Text(label).font(fs(.caption).weight(.semibold))
       }
-      .foregroundStyle(strong ? Color.white : Color.accentColor)
+      .foregroundStyle(strong ? Color.white : accent)
       .padding(.horizontal, 8)
       .padding(.vertical, 3)
-      .background(Capsule().fill(strong ? Color.accentColor : Color.accentColor.opacity(0.14)))
+      .background(Capsule().fill(strong ? accent : accent.opacity(0.14)))
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -163,7 +163,7 @@ private struct DayCell: View {
           .foregroundStyle(isToday ? Color.white : (past ? Color.secondary : Color.primary))
           // a disc behind the number and nothing round the cell: filled for today, faint for another day picked
           .frame(minWidth: sz(18), minHeight: sz(18))
-          .background { if isToday { Circle().fill(Color.accentColor) } else if isSelected { Circle().fill(Color.accentColor.opacity(0.22)) } }
+          .background { if isToday { Circle().fill(accent) } else if isSelected { Circle().fill(accent.opacity(0.22)) } }
           .opacity(inMonth ? 1 : 0.35)
           .overlay(alignment: .trailing) {
             if more { Text("+").font(.system(size: sz(8), weight: .bold)).foregroundStyle(.secondary).fixedSize().offset(x: sz(9)) }
