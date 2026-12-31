@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     model.onChange = { [weak self] in self?.updateTitle() }
     model.openWindow = { [weak self] in self?.showWindow() }
+    model.closePanel = { [weak self] in self?.closePanel() }
     model.onTopChanged = { [weak self] in self?.applyOnTop() }
     model.dockChanged = { [weak self] in self?.applyDock() }
     NSApp.applicationIconImage = appIcon()

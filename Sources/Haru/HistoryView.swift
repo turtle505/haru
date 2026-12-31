@@ -54,12 +54,12 @@ private struct HistoryRow: View {
         Image(systemName: "checkmark").font(fs(.caption)).foregroundStyle(.green)
         VStack(alignment: .leading, spacing: 1) {
           if !it.group.isEmpty || it.parentText != nil {
-            Text(inline([it.group, it.parentText ?? ""].filter { !$0.isEmpty }.joined(separator: " › "))).font(fs(.caption)).foregroundStyle(.secondary)
+            inline([it.group, it.parentText ?? ""].filter { !$0.isEmpty }.joined(separator: " › ")).font(fs(.caption)).foregroundStyle(.secondary)
           }
           HStack(alignment: .firstTextBaseline, spacing: 5) {
             // it was a must
             if it.must { Circle().fill(mustColor).frame(width: sz(6), height: sz(6)).offset(y: -1) }
-            Text(inline(it.text)).fixedSize(horizontal: false, vertical: true)
+            inline(it.text).fixedSize(horizontal: false, vertical: true)
           }
         }
         Spacer(minLength: 4)
@@ -71,7 +71,7 @@ private struct HistoryRow: View {
           .help(L("완료를 취소하고 오늘 목록으로 되돌리기", "Undo done and put it back on today's list"))
       }
       if !it.notes.isEmpty {
-        Text(inline(it.notes)).font(fs(.callout)).foregroundStyle(.secondary).padding(.leading, sz(20)).fixedSize(horizontal: false, vertical: true)
+        inline(it.notes).font(fs(.callout)).foregroundStyle(.secondary).padding(.leading, sz(20)).fixedSize(horizontal: false, vertical: true)
       }
     }
   }

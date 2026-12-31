@@ -789,6 +789,58 @@ it("reads the old name of writing up as writing, once") {
   expect(try again.list().map { "\($0.name) \($0.status.rawValue)" }, ["Draft writing", "Sent review"])
 }
 
+it("finds a web address typed as it is, and leaves out what only ends the sentence") {
+  expect(bareLinks(in: "see https://example.org/a_b?q=1 today").map { $0.url }, ["https://example.org/a_b?q=1"])
+  expect(bareLinks(in: "It is at https://example.org/paper.").map { $0.url }, ["https://example.org/paper"])
+  expect(bareLinks(in: "(https://example.org/x)").map { $0.url }, ["https://example.org/x"])
+  expect(bareLinks(in: "https://en.wikipedia.org/wiki/Haru_(film)").map { $0.url }, ["https://en.wikipedia.org/wiki/Haru_(film)"])
+  expect(bareLinks(in: "https://example.org에서 받기").map { $0.url }, ["https://example.org"])
+  expect(bareLinks(in: "a http://one.example, b https://two.example!").map { $0.url }, ["http://one.example", "https://two.example"])
+  expect(bareLinks(in: "no address here, not even http:// or www.").map { $0.url }, [])
+}
+
+it("takes www. as an address and opens it over https") {
+  let l = bareLinks(in: "at www.example.org/a now")
+  expect(l.map { $0.text }, ["www.example.org/a"])
+  expect(l.map { $0.url }, ["https://www.example.org/a"])
+  expect(bareLinks(in: "https://www.example.org").map { $0.url }, ["https://www.example.org"])
+}
+
+it("leaves an address alone when it is already Markdown's or part of a word") {
+  expect(bareLinks(in: "[the repo](https://example.org/r)").count, 0)
+  expect(bareLinks(in: "<https://example.org/r>").count, 0)
+  expect(bareLinks(in: "run `curl https://example.org/r` first").count, 0)
+  expect(bareLinks(in: "me@www.example.org").count, 0)
+  expect(autolinked("[the repo](https://example.org/r) and https://example.org/s"), "[the repo](https://example.org/r) and [https://example.org/s](<https://example.org/s>)")
+}
+
+it("writes a bare address as a Markdown link that shows it as typed") {
+  expect(autolinked("see https://example.org/a_b."), "see [https://example.org/a\\_b](<https://example.org/a_b>).")
+  expect(autolinked("www.example.org"), "[www.example.org](<https://www.example.org>)")
+  expect(autolinked("nothing to link"), "nothing to link")
+}
+
+it("knows GitHub, a paper and a video call by the host, and is not fooled by a look-alike") {
+  expect(linkSite("https://github.com/someone/repo"), .github)
+  expect(linkSite("https://gist.github.com/someone/abc"), .github)
+  expect(linkSite("https://www.GitHub.com/someone"), .github)
+  expect(linkSite("https://github.com.evil.example/someone"), nil)
+  expect(linkSite("https://notgithub.com/someone"), nil)
+  expect(linkSite("https://arxiv.org/abs/2601.00001"), .paper)
+  expect(linkSite("https://doi.org/10.1000/xyz"), .paper)
+  expect(linkSite("https://lab.zoom.us/j/123"), .meeting)
+  expect(linkSite("https://example.org"), nil)
+}
+
+it("opens web pages and mail only") {
+  expect(linkOpens("https://example.org"), true)
+  expect(linkOpens("HTTP://example.org"), true)
+  expect(linkOpens("mailto:someone@example.org"), true)
+  expect(linkOpens("file:///etc/passwd"), false)
+  expect(linkOpens("x-apple.systempreferences:"), false)
+  expect(linkOpens("not a url"), false)
+}
+
 it("opens a list made before there were projects, or before they had kinds") {
   let dir = FileManager.default.temporaryDirectory.appendingPathComponent("haru-check-\(UUID().uuidString)")
   try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

@@ -113,14 +113,14 @@ struct DatesList: View {
           .frame(minWidth: wide ? sz(38) : nil, alignment: .leading)
         if wide {
           VStack(alignment: .leading, spacing: 1) {
-            Text(inline(d.text)).foregroundStyle(over ? Color.secondary : Color.primary).fixedSize(horizontal: false, vertical: true)
+            inline(d.text).foregroundStyle(over ? Color.secondary : Color.primary).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 5) {
               Text(dateSpanLabel(d)).font(fs(.caption).monospacedDigit()).foregroundStyle(.secondary)
               if !d.kind.isEmpty { Text("· " + d.kind).font(fs(.caption)).foregroundStyle(.secondary) }
             }
           }
         } else {
-          Text(inline(d.text)).foregroundStyle(over ? Color.secondary : Color.primary).lineLimit(1).truncationMode(.tail)
+          inline(d.text).foregroundStyle(over ? Color.secondary : Color.primary).lineLimit(1).truncationMode(.tail)
           Text(dateSpanLabel(d)).font(fs(.caption).monospacedDigit()).foregroundStyle(.secondary).fixedSize()
           if !d.kind.isEmpty { Text("· " + d.kind).font(fs(.caption)).foregroundStyle(.secondary).fixedSize() }
         }
@@ -136,7 +136,7 @@ struct DatesList: View {
         Spacer(minLength: 0)
       }
       if notesOpen {
-        Text(inline(d.notes))
+        inline(d.notes)
           .font(fs(.callout))
           .foregroundStyle(.secondary)
           .textSelection(.enabled)

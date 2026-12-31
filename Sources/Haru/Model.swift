@@ -109,6 +109,8 @@ final class Model: ObservableObject {
   /** the panel's size follows the text size */
   var sizeChanged: (() -> Void)?
   var openWindow: (() -> Void)?
+  /** puts the menu bar panel away (after a link in it is opened) */
+  var closePanel: (() -> Void)?
   var onTopChanged: (() -> Void)?
   var shortcutChanged: (() -> Void)?
   @Published var shortcut: String = UserDefaults.standard.string(forKey: Keys.shortcut) ?? Shortcut.standard {

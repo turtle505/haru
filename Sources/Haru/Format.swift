@@ -2,9 +2,31 @@ import Foundation
 import SwiftUI
 import HaruCore
 
-/** `**bold**`, `code`, links: inline Markdown only, line breaks kept. Anything that does not parse is shown as typed. */
-func inline(_ s: String) -> AttributedString {
-  (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+/**
+ * A line of text or notes as it is drawn: `**bold**`, `code` and links (inline Markdown only, line breaks kept),
+ * with a web address typed as it is made a link too, and the mark of its site before a link to GitHub, a paper
+ * or a video call. Anything that does not parse is shown as typed.
+ */
+func inline(_ s: String) -> Text {
+  guard var a = try? AttributedString(markdown: autolinked(s), options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) else { return Text(s) }
+  let links = a.runs.compactMap { run in run.link.map { (run.range, $0) } }
+  if links.isEmpty { return Text(a) }
+  // where a mark goes: before the first run of each link to a site that has one
+  var marks: [(AttributedString.Index, LinkSite)] = []
+  var last: (end: AttributedString.Index, url: URL)?
+  for (range, url) in links {
+    a[range].foregroundColor = accent
+    a[range].underlineStyle = Text.LineStyle(pattern: .solid, color: accent.opacity(0.45))
+    if last?.end != range.lowerBound || last?.url != url, let site = linkSite(url.absoluteString) { marks.append((range.lowerBound, site)) }
+    last = (range.upperBound, url)
+  }
+  var out = Text("")
+  var from = a.startIndex
+  for (at, site) in marks {
+    out = out + Text(AttributedString(a[from..<at])) + siteMark(site)
+    from = at
+  }
+  return out + Text(AttributedString(a[from...]))
 }
 
 private func formatted(_ day: String, _ template: String) -> String {

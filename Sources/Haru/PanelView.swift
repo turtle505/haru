@@ -60,6 +60,13 @@ struct PanelView: View {
     // a new size redraws everything, the small views that do not watch the model too
     .id(m.textScale)
     .background(Color(nsColor: .windowBackgroundColor))
+    // a click on a link: web pages and mail only; the menu bar panel gets out of the browser's way
+    .environment(\.openURL, OpenURLAction { url in
+      guard linkOpens(url.absoluteString) else { return .discarded }
+      NSWorkspace.shared.open(url)
+      if !inWindow { m.closePanel?() }
+      return .handled
+    })
     .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } })
   }
 
@@ -334,7 +341,7 @@ private struct ItemRow: View {
         NotesEditor(text: it.notes, save: { m.submitNotes(it, notes: $0) }, cancel: { m.editing = nil })
           .padding(.leading, sz(22))
       } else if m.openNotes.contains(it.id) && !it.notes.isEmpty {
-        Text(inline(it.notes))
+        inline(it.notes)
           .font(fs(.callout))
           .foregroundStyle(.secondary)
           .textSelection(.enabled)
@@ -354,7 +361,7 @@ private struct ItemRow: View {
       }
       .buttonStyle(.plain)
       .help(L("완료 체크", "Mark done"))
-      Text(inline(it.text))
+      inline(it.text)
         .fontWeight(it.must && !it.done ? .semibold : .regular)
         .strikethrough(it.done)
         .foregroundStyle(it.done ? Color.secondary : it.must ? mustColor : Color.primary)

@@ -194,7 +194,7 @@ private struct ProjectRow: View {
         NotesEditor(text: p.notes, save: { m.submitProjectNotes(p, notes: $0) }, cancel: { m.projectEditing = nil })
           .padding(.leading, sz(22))
       } else if m.openProjectNotes.contains(p.id) && !p.notes.isEmpty {
-        Text(inline(p.notes))
+        inline(p.notes)
           .font(fs(.callout))
           .foregroundStyle(.secondary)
           .textSelection(.enabled)
@@ -224,7 +224,7 @@ private struct ProjectRow: View {
     if p.progress.isEmpty {
       Text(L("아직 적은 것이 없습니다.", "Nothing written yet.")).font(fs(.callout)).foregroundStyle(.tertiary).padding(.leading, sz(22) + sz(10) + 5)
     } else {
-      Text(inline(p.progress))
+      inline(p.progress)
         .font(fs(.callout))
         .foregroundStyle(p.status.closed ? Color.secondary : Color.primary.opacity(0.85))
         .fixedSize(horizontal: false, vertical: true)
@@ -258,7 +258,7 @@ private struct ProjectRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
           Text(e.day).font(fs(.caption2).monospacedDigit()).foregroundStyle(.tertiary).fixedSize()
           if !e.kind.isEmpty { eventKind(e.kind) }
-          Text(inline(e.text)).font(fs(.callout)).foregroundStyle(p.status.closed ? Color.secondary : Color.primary.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+          inline(e.text).font(fs(.callout)).foregroundStyle(p.status.closed ? Color.secondary : Color.primary.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
           Spacer(minLength: 0)
         }
         .padding(.leading, sz(22) + sz(10) + 5)
@@ -313,7 +313,7 @@ private struct ProjectRow: View {
           }
         }
         if !p.summary.isEmpty {
-          Text(inline(p.summary)).font(fs(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          inline(p.summary).font(fs(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         if let d = dateParts(p, today: m.real.today) {
           HStack(alignment: .firstTextBaseline, spacing: 6) {
