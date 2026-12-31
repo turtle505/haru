@@ -10,6 +10,7 @@ Haru (하루): a menu bar app for macOS that keeps a researcher's projects and t
 swift build                       # debug build
 swift run HaruCheck               # the checks; exits 1 when one fails
 ./scripts/build-app.sh            # dist/Haru.app (release, ad-hoc signed); --install copies it to ~/Applications
+HARU_SIGN="Developer ID Application: …" ./scripts/build-app.sh --release   # a build to hand out: both architectures, notarised, dist/Haru-<version>.zip
 HARU_DB=/tmp/x.db swift run Haru snapshot out.png [history|projects]   # the panel as a PNG, for looking at a UI change
 ```
 
@@ -18,6 +19,8 @@ HARU_DB=/tmp/x.db swift run Haru snapshot out.png [history|projects]   # the pan
 `snapshot` takes more words after the file, each putting the panel in one state (`Snapshot.swift` is the list): `calendar`, `day=YYYY-MM-DD`, `newtodo`, `picks`, `renaming`; with `projects`: `unfold`, `adding`, `editing`, `progress`, `open` (opens all but the first project, so their progress and events show), `open=<name>` (opens that one), `addevent`. `window` draws the ordinary window instead of the panel (`width=<n>` that wide: 640 or more for the dates' own column), with `adddate`, `editdate`, `alldates`, `pastdates` for the dates. `drop=<text>@<y>` acts out dragging that item, group or project to height y and also writes `<out>.after.png`. `HARU_DARK=1` draws it dark, `HARU_SCALE=1.2` at another text size. It uses the real clock (and a day start of 4, whatever the setting), so a made-up list needs days near today.
 
 `swift run Haru path` prints where the list is kept (it follows `HARU_DB`). The package is written with Swift 6 tools but every target is in Swift 5 language mode (`Package.swift`), so strict concurrency is not enforced.
+
+`--release` needs a Developer ID certificate in the keychain and a `notarytool` keychain profile (`HARU_NOTARY`, default `haru-notary`); the version is the latest `v…` tag. Neither exists on this Mac yet, so the signing and notarising steps of the script have never been run.
 
 This Mac has Command Line Tools only, no Xcode: `swift test` does not work (no XCTest, no Swift Testing), which is why the checks are an executable target. No widgets or app extensions for the same reason.
 

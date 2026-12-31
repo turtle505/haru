@@ -154,7 +154,7 @@ HARU_DB=/tmp/try.db swift run Haru snapshot out.png   # draw the panel into a pi
 Sources/HaruCore/    the list: storage, rules, calendar maths; no UI
 Sources/Haru/        the app: menu bar item, panel, window
 Sources/HaruCheck/   the checks
-scripts/build-app.sh builds and installs Haru.app
+scripts/build-app.sh builds and installs Haru.app; --release makes a notarised zip to hand out (needs a Developer ID)
 ```
 
 [CLAUDE.md](CLAUDE.md) explains the structure in more detail.

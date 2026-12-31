@@ -154,7 +154,7 @@ HARU_DB=/tmp/try.db swift run Haru snapshot out.png   # 패널을 그림으로 �
 Sources/HaruCore/    목록: 저장, 규칙, 달력 계산. 화면 없음
 Sources/Haru/        앱: 메뉴 막대 항목, 패널, 창
 Sources/HaruCheck/   검사
-scripts/build-app.sh Haru.app 빌드와 설치
+scripts/build-app.sh Haru.app 빌드와 설치; --release는 나눠 줄 수 있는 공증된 zip을 만듭니다 (Developer ID 필요)
 ```
 
 구조는 [CLAUDE.md](CLAUDE.md)에 더 자세히 있습니다.
