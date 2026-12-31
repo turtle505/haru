@@ -85,7 +85,7 @@ A checklist icon appears in the menu bar. If it does not, the menu bar is probab
 | File a to-do under a project | **Pick** beside the group field of the to-do form unfolds your open projects (with a folder mark), then groups used lately, one to a line. A to-do in a group named like a project is counted on that project |
 | Rename a group | Double-click its heading, or the pencil that shows when the pointer is on it. Every to-do in it follows; a name another group has joins the two. Renaming a project renames the group of its to-dos with it |
 | Put a link in | Type or paste a web address anywhere (a to-do, notes, a project, a date) and it becomes a link: click it to open the page. `[a name](https://…)` shows the name instead. A link to GitHub gets GitHub's mark, one to a paper (arXiv, a DOI) or a video call (Zoom, Meet) a small symbol |
-| Change the order | Drag a to-do or a group's heading; a line shows where it will land. A to-do dropped in another group joins that group. Groups also have arrows on their heading |
+| Change the order | Drag a to-do or a group's heading; a line shows where it will land, and what is being dragged turns faint. A to-do dropped in another group joins that group. Near the top or the bottom the list scrolls. Groups also have arrows on their heading |
 | Look at another day | Open the calendar with the calendar button and pick a day; **Back to today** returns |
 | See what was finished | The clock button: everything finished, by day, with **Reopen** |
 | Delete | **Delete** in the row's menu. This is the only thing that removes an item for good, and it is not kept in the history |

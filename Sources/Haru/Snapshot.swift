@@ -55,11 +55,14 @@ func snapshot(to file: String, history: Bool, drop: String? = nil) throws {
   model.dragging = model.tab == .projects
     ? model.projectList.first { $0.name == text }.map { .project($0.id) }
     : model.shown.all.first { $0.text == text }.map { .item($0.id) } ?? .group(text)
-  guard let plan = model.plan(at: y) else { return print("no place to drop at \(y)") }
-  print("line at \(plan.lineY)")
-  model.dropY = plan.lineY
+  guard let plan = model.plan(at: y, inWindow: asWindow) else { return print("no place to drop at \(y)") }
+  print(plan.moves ? "line at \(plan.lineY)" : "stays where it is")
+  var strong = false
+  if case .group = model.dragging { strong = true }
+  model.dragShown = model.dragging
+  model.dropLine = plan.moves ? DropLine(inWindow: asWindow, y: plan.lineY, strong: strong) : nil
   try draw(file)
-  model.dropY = nil
-  plan.run()
+  model.endDrag()
+  if plan.moves { plan.run() }
   try draw(file.replacingOccurrences(of: ".png", with: ".after.png"))
 }

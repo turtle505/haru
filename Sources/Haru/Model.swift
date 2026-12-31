@@ -92,9 +92,21 @@ final class Model: ObservableObject {
 
   /** the group or item being dragged, and where the line showing its new place is drawn */
   var dragging: Piece?
-  /** where each group and item is drawn in the list (kept here, not published: it changes with every layout) */
-  var frames: [Piece: CGRect] = [:]
-  @Published var dropY: CGFloat?
+  /** the same, once the drag is over a list: it is drawn faint there, so what is moving can be seen */
+  @Published var dragShown: Piece?
+  /**
+   * where each group and item is drawn in the list (kept here, not published: it changes with every layout), in
+   * the panel (false) and in the window (true), which lay the same list out at their own widths
+   */
+  var frames: [Bool: [Piece: CGRect]] = [:]
+  @Published var dropLine: DropLine?
+
+  /** The drag is over, dropped or given up. */
+  func endDrag() {
+    dragging = nil
+    if dragShown != nil { dragShown = nil }
+    if dropLine != nil { dropLine = nil }
+  }
 
   /** 1 = the system's text sizes */
   @Published var textScale: Double = 1 {

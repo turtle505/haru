@@ -113,6 +113,8 @@ struct ProjectDraft {
 
 struct ProjectsView: View {
   @ObservedObject var m: Model
+  var inWindow = false
+  @State private var anchor = ListAnchor()
 
   var body: some View {
     ScrollView {
@@ -130,15 +132,9 @@ struct ProjectsView: View {
       }
       .padding(12)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .coordinateSpace(name: listSpace)
-      .onPreferenceChange(FramesKey.self) { m.frames = $0 }
-      .overlay(alignment: .topLeading) {
-        if let y = m.dropY {
-          Capsule().fill(accent).frame(height: 2).padding(.horizontal, 10).offset(y: y - 1).allowsHitTesting(false)
-        }
-      }
-      .onDrop(of: [.plainText], delegate: ListDrop(m: m))
+      .listSurface(m, inWindow: inWindow, anchor: anchor)
     }
+    .dropsList(m, inWindow: inWindow, anchor: anchor)
   }
 
   private func section(_ s: ProjectStatus, _ rows: [Project]) -> some View {
@@ -348,6 +344,7 @@ private struct ProjectRow: View {
       m.dragging = .project(p.id)
       return NSItemProvider(object: p.name as NSString)
     }
+    .opacity(m.dragShown == .project(p.id) ? 0.35 : 1)
   }
 
   @ViewBuilder private var statusChoices: some View {

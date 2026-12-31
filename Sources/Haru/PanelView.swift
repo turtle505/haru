@@ -16,6 +16,7 @@ struct PanelView: View {
   var inWindow = false
   /** the window's width: from `wideWidth` on, the dates have a column of their own */
   @State private var width: CGFloat = 0
+  @State private var anchor = ListAnchor()
 
   /** how wide the window has to be for the dates to stand beside the list */
   static let wideWidth: CGFloat = 640
@@ -29,7 +30,7 @@ struct PanelView: View {
         header
         if m.tab == .projects {
           Divider()
-          ProjectsView(m: m)
+          ProjectsView(m: m, inWindow: inWindow)
         } else if wide {
           Divider()
           HStack(spacing: 0) {
@@ -88,7 +89,7 @@ struct PanelView: View {
     let on = m.tab == tab
     return Button {
       m.closeEditors()
-      m.dropY = nil
+      m.endDrag()
       m.tab = tab
     } label: {
       Text(label)
@@ -165,15 +166,9 @@ struct PanelView: View {
       .padding(12)
       .frame(maxWidth: .infinity, alignment: .leading)
       // dragging: one target for the whole list, and a line where the thing would land
-      .coordinateSpace(name: listSpace)
-      .onPreferenceChange(FramesKey.self) { m.frames = $0 }
-      .overlay(alignment: .topLeading) {
-        if let y = m.dropY {
-          Capsule().fill(accent).frame(height: 2).padding(.horizontal, 10).offset(y: y - 1).allowsHitTesting(false)
-        }
-      }
-      .onDrop(of: [.plainText], delegate: ListDrop(m: m))
+      .listSurface(m, inWindow: inWindow, anchor: anchor)
     }
+    .dropsList(m, inWindow: inWindow, anchor: anchor)
   }
 }
 
@@ -281,6 +276,8 @@ private struct GroupView: View {
       .onDrag {
         m.dragging = .group(group.name)
         return NSItemProvider(object: group.name as NSString)
+      } preview: {
+        dragChip(group.name.isEmpty ? L("할 일", "To-dos") : group.name, L("할 일 \(t.total)개", t.total == 1 ? "1 to-do" : "\(t.total) to-dos"))
       }
       }
       ForEach(shown) { it in
@@ -311,6 +308,7 @@ private struct GroupView: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .frame(as: .group(group.name))
+    .opacity(m.dragShown == .group(group.name) ? 0.35 : 1)
   }
 }
 
@@ -412,6 +410,7 @@ private struct ItemRow: View {
       m.dragging = .item(it.id)
       return NSItemProvider(object: it.text as NSString)
     }
+    .opacity(m.dragShown == .item(it.id) ? 0.35 : 1)
   }
 
   @ViewBuilder private var actions: some View {
